@@ -1,0 +1,480 @@
+import { useEffect, useState } from "react";
+import {
+  Activity,
+  CheckCircle2,
+  Folder,
+  Lock,
+  Moon,
+  PanelLeft,
+  PanelRight,
+  Play,
+  Sparkles,
+  SquareTerminal,
+  Sun,
+  Terminal,
+} from "lucide-react";
+import { Bubble, BubbleContent } from "@/components/ui/bubble";
+import { Button } from "@/components/ui/button";
+import {
+  Message,
+  MessageContent,
+  MessageGroup,
+  MessageHeader,
+} from "@/components/ui/message";
+import {
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@/components/ui/message-scroller";
+import { ChatHistory, type ChatHistoryItem } from "./components/ChatHistory";
+import { ChatWindow } from "./components/ChatWindow";
+import { PluginSideBar, type PluginItem } from "./components/SideBar-Pulgins";
+
+interface AgentMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  timestamp: string;
+  steps?: string[];
+  attachments?: string[];
+}
+
+const INITIAL_CHATS: ChatHistoryItem[] = [
+  { id: "task-1", title: "Arrange workspace windows", daysAgo: 0, pinned: true },
+  { id: "task-2", title: "Organize Downloads folder", daysAgo: 0 },
+  { id: "task-3", title: "Start local Docker services", daysAgo: 0 },
+  { id: "task-4", title: "Focus VS Code and terminal", daysAgo: 1 },
+  { id: "task-5", title: "Archive Q4 desktop screenshots", daysAgo: 3 },
+  { id: "task-6", title: "Clean temporary build caches", daysAgo: 8 },
+];
+
+const INITIAL_MESSAGES: Record<string, AgentMessage[]> = {
+  "task-1": [
+    {
+      id: "m-1",
+      role: "user",
+      content: "Snap VS Code to the left half and my terminal to the right half.",
+      timestamp: "Just now",
+    },
+    {
+      id: "m-2",
+      role: "assistant",
+      content: "Workspace layout updated using Window Manager and Dev Environment.",
+      timestamp: "Just now",
+      steps: [
+        "Detected primary display (1920x1080)",
+        "Tiled VS Code to left 50% region",
+        "Focused and snapped terminal window to right 50%",
+      ],
+    },
+  ],
+  "task-2": [
+    {
+      id: "m-3",
+      role: "user",
+      content: "Sort installers and PDFs in Downloads into subfolders.",
+      timestamp: "Today",
+    },
+    {
+      id: "m-4",
+      role: "assistant",
+      content: "File Operations is ready to preview 18 file moves before applying.",
+      timestamp: "Today",
+      steps: [
+        "Scanned ~/Downloads (18 matching items)",
+        "Prepared folders: Installers/ and Documents/",
+      ],
+    },
+  ],
+};
+
+const INITIAL_PLUGINS: PluginItem[] = [
+  {
+    id: "app-control",
+    name: "App Control",
+    status: "Ready",
+    description: "Launch, focus, and quit Windows desktop apps.",
+    enabled: true,
+    icon: Play,
+  },
+  {
+    id: "window-manager",
+    name: "Window Manager",
+    status: "Ready",
+    description: "Snap, tile, and arrange windows across displays.",
+    enabled: true,
+    icon: PanelLeft,
+  },
+  {
+    id: "file-operations",
+    name: "File Operations",
+    status: "Ready",
+    description: "Move, rename, and organize local folders safely.",
+    enabled: true,
+    icon: Folder,
+  },
+  {
+    id: "dev-environment",
+    name: "Dev Environment",
+    status: "Active",
+    description: "Control VS Code, terminals, and Docker containers.",
+    enabled: true,
+    icon: SquareTerminal,
+  },
+  {
+    id: "browser",
+    name: "Browser",
+    status: "Coming soon",
+    description: "Deep DOM actions, tab groups, and form automation.",
+    enabled: false,
+    icon: Lock,
+    comingSoon: true,
+  },
+];
+
+let nextSequence = 1;
+const createId = (prefix: string) => `${prefix}-${nextSequence++}`;
+const formatTimestamp = () =>
+  new Date().toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+function App() {
+  const [isDark, setIsDark] = useState(true);
+  const [showHistory, setShowHistory] = useState(true);
+  const [showPlugins, setShowPlugins] = useState(true);
+  const [chats, setChats] = useState<ChatHistoryItem[]>(INITIAL_CHATS);
+  const [activeChatId, setActiveChatId] = useState<string>(INITIAL_CHATS[0].id);
+  const [messagesByChat, setMessagesByChat] =
+    useState<Record<string, AgentMessage[]>>(INITIAL_MESSAGES);
+  const [plugins, setPlugins] = useState<PluginItem[]>(INITIAL_PLUGINS);
+  const [settingsNotice, setSettingsNotice] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", isDark);
+  }, [isDark]);
+
+  const activeChat = chats.find((chat) => chat.id === activeChatId) ?? chats[0];
+  const activeMessages = activeChat
+    ? (messagesByChat[activeChat.id] ?? [])
+    : [];
+  const enabledPlugins = plugins.filter(
+    (plugin) => plugin.enabled && !plugin.comingSoon,
+  );
+
+  const handleNewChat = () => {
+    const id = createId("task");
+    const nextChat: ChatHistoryItem = {
+      id,
+      title: "New task",
+      daysAgo: 0,
+    };
+    setChats((prev) => [nextChat, ...prev]);
+    setActiveChatId(id);
+    setMessagesByChat((prev) => ({ ...prev, [id]: [] }));
+  };
+
+  const handlePinChat = (chat: ChatHistoryItem, pinned: boolean) => {
+    setChats((prev) =>
+      prev.map((item) => (item.id === chat.id ? { ...item, pinned } : item)),
+    );
+  };
+
+  const handleRenameChat = (chat: ChatHistoryItem, title: string) => {
+    setChats((prev) =>
+      prev.map((item) => (item.id === chat.id ? { ...item, title } : item)),
+    );
+  };
+
+  const handleDeleteChat = (chat: ChatHistoryItem) => {
+    setChats((prev) => {
+      const remaining = prev.filter((item) => item.id !== chat.id);
+      if (activeChatId === chat.id) {
+        setActiveChatId(remaining[0]?.id ?? "");
+      }
+      return remaining;
+    });
+    setMessagesByChat((prev) => {
+      const next = { ...prev };
+      delete next[chat.id];
+      return next;
+    });
+  };
+
+  const handleTogglePlugin = (plugin: PluginItem, enabled: boolean) => {
+    setPlugins((prev) =>
+      prev.map((item) =>
+        item.id === plugin.id ? { ...item, enabled } : item,
+      ),
+    );
+  };
+
+  const handlePromptSubmit = (
+    prompt: string,
+    files: Array<{ id: string; name: string }>,
+  ) => {
+    let targetId = activeChat?.id;
+    const shortTitle =
+      prompt.length > 38 ? `${prompt.slice(0, 38).trimEnd()}…` : prompt;
+
+    if (!targetId) {
+      targetId = createId("task");
+      const created: ChatHistoryItem = {
+        id: targetId,
+        title: shortTitle,
+        daysAgo: 0,
+      };
+      setChats((prev) => [created, ...prev]);
+      setActiveChatId(targetId);
+    } else if (activeChat?.title === "New task") {
+      setChats((prev) =>
+        prev.map((item) =>
+          item.id === targetId ? { ...item, title: shortTitle } : item,
+        ),
+      );
+    }
+
+    const nowLabel = formatTimestamp();
+
+    const userMessage: AgentMessage = {
+      id: createId("msg-u"),
+      role: "user",
+      content: prompt,
+      timestamp: nowLabel,
+      attachments: files.map((file) => file.name),
+    };
+
+    const pluginSummary =
+      enabledPlugins.length > 0
+        ? enabledPlugins.map((plugin) => plugin.name).join(", ")
+        : "No plugins enabled";
+
+    const assistantMessage: AgentMessage = {
+      id: createId("msg-a"),
+      role: "assistant",
+      content: `Queued task for execution (${enabledPlugins.length} active ${enabledPlugins.length === 1 ? "plugin" : "plugins"}).`,
+      timestamp: nowLabel,
+      steps: [
+        `Parsed prompt: "${shortTitle}"`,
+        `Available tools: ${pluginSummary}`,
+        ...(files.length > 0
+          ? [`Attached ${files.length} file(s): ${files.map((f) => f.name).join(", ")}`]
+          : []),
+      ],
+    };
+
+    const resolvedId = targetId;
+    setMessagesByChat((prev) => ({
+      ...prev,
+      [resolvedId]: [...(prev[resolvedId] ?? []), userMessage, assistantMessage],
+    }));
+  };
+
+  return (
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground">
+      <header className="flex h-11 shrink-0 items-center justify-between border-b border-border/70 bg-background/95 px-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <Button
+            aria-label="Toggle task history"
+            onClick={() => setShowHistory((prev) => !prev)}
+            size="icon-sm"
+            type="button"
+            variant={showHistory ? "secondary" : "ghost"}
+          >
+            <PanelLeft className="size-4" />
+          </Button>
+
+          <div className="flex items-center gap-1.5 px-1">
+            <Terminal className="size-4 text-teal-600 dark:text-[#4ea899]" />
+            <span className="text-sm font-semibold tracking-tight">Zyper</span>
+          </div>
+
+          {activeChat && (
+            <span className="hidden truncate rounded-md border border-border/70 bg-muted/40 px-2 py-0.5 text-xs text-muted-foreground sm:inline-block">
+              {activeChat.title}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1">
+          <Button
+            aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+            onClick={() => setIsDark((prev) => !prev)}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+          </Button>
+          <Button
+            aria-label="Toggle plugins sidebar"
+            onClick={() => setShowPlugins((prev) => !prev)}
+            size="icon-sm"
+            type="button"
+            variant={showPlugins ? "secondary" : "ghost"}
+          >
+            <PanelRight className="size-4" />
+          </Button>
+        </div>
+      </header>
+
+      <main className="flex min-h-0 flex-1 gap-3 overflow-hidden p-3">
+        {showHistory && (
+          <aside className="hidden h-full w-[272px] shrink-0 md:block">
+            <ChatHistory
+              activeId={activeChatId}
+              chats={chats}
+              className="h-full! max-w-none rounded-2xl border border-border/80 [box-shadow:none]"
+              onDelete={handleDeleteChat}
+              onNew={handleNewChat}
+              onOpen={(chat) => setActiveChatId(chat.id)}
+              onPin={handlePinChat}
+              onRename={handleRenameChat}
+              theme="auto"
+            />
+          </aside>
+        )}
+
+        <section className="flex h-full min-w-0 flex-1 flex-col gap-3">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border/80 bg-card text-card-foreground shadow-sm">
+            <div className="flex shrink-0 items-center justify-between border-b border-border/70 px-4 py-2.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <Activity className="size-4 shrink-0 text-teal-600 dark:text-[#4ea899]" />
+                <h1 className="truncate text-sm font-semibold tracking-tight">
+                  Agent Progress Window
+                </h1>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {settingsNotice && (
+                  <button
+                    className="rounded-full border border-border/70 bg-muted/50 px-2.5 py-0.5 text-xs text-muted-foreground hover:text-foreground"
+                    onClick={() => setSettingsNotice(false)}
+                    type="button"
+                  >
+                    {enabledPlugins.length} plugins configured
+                  </button>
+                )}
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 text-xs text-muted-foreground">
+                  <span className="size-1.5 rounded-full bg-teal-500" />
+                  {enabledPlugins.length} active
+                </span>
+              </div>
+            </div>
+
+            <div className="min-h-0 flex-1">
+              {activeMessages.length > 0 ? (
+                <MessageScrollerProvider>
+                  <MessageScroller className="h-full">
+                    <MessageScrollerViewport className="p-4">
+                      <MessageScrollerContent className="gap-4">
+                        <MessageGroup className="gap-4">
+                          {activeMessages.map((msg) => (
+                            <MessageScrollerItem key={msg.id} scrollAnchor>
+                              <Message
+                                align={msg.role === "user" ? "end" : "start"}
+                              >
+                                <MessageContent>
+                                  <MessageHeader>
+                                    {msg.role === "user" ? "You" : "Zyper Agent"} •{" "}
+                                    {msg.timestamp}
+                                  </MessageHeader>
+                                  <Bubble
+                                    align={msg.role === "user" ? "end" : "start"}
+                                    variant={
+                                      msg.role === "user"
+                                        ? "default"
+                                        : "secondary"
+                                    }
+                                  >
+                                    <BubbleContent className="space-y-2">
+                                      <p>{msg.content}</p>
+                                      {msg.attachments &&
+                                        msg.attachments.length > 0 && (
+                                          <p className="text-xs opacity-80">
+                                            Files: {msg.attachments.join(", ")}
+                                          </p>
+                                        )}
+                                      {msg.steps && msg.steps.length > 0 && (
+                                        <ul className="space-y-1 border-t border-border/50 pt-2 text-xs text-muted-foreground">
+                                          {msg.steps.map((step) => (
+                                            <li
+                                              className="flex items-start gap-1.5"
+                                              key={step}
+                                            >
+                                              <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-teal-600 dark:text-[#4ea899]" />
+                                              <span>{step}</span>
+                                            </li>
+                                          ))}
+                                        </ul>
+                                      )}
+                                    </BubbleContent>
+                                  </Bubble>
+                                </MessageContent>
+                              </Message>
+                            </MessageScrollerItem>
+                          ))}
+                        </MessageGroup>
+                      </MessageScrollerContent>
+                    </MessageScrollerViewport>
+                    <MessageScrollerButton />
+                  </MessageScroller>
+                </MessageScrollerProvider>
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+                  <div className="flex size-10 items-center justify-center rounded-xl border border-border/70 bg-muted/40">
+                    <Sparkles className="size-5 text-teal-600 dark:text-[#4ea899]" />
+                  </div>
+                  <div className="max-w-md space-y-1">
+                    <h2 className="text-base font-semibold tracking-tight">
+                      Ready for a new task
+                    </h2>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      Enter an instruction below to run desktop actions and
+                      track step-by-step agent progress here.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+                    {enabledPlugins.map((plugin) => (
+                      <span
+                        className="rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 text-xs text-muted-foreground"
+                        key={plugin.id}
+                      >
+                        {plugin.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <ChatWindow
+            className="shrink-0"
+            compact
+            onShowHistoryChange={setShowHistory}
+            onSubmit={handlePromptSubmit}
+            showHistory={showHistory}
+          />
+        </section>
+
+        {showPlugins && (
+          <div className="hidden h-full w-[300px] shrink-0 lg:block">
+            <PluginSideBar
+              className="h-full max-w-none"
+              onOpenSettings={() => setSettingsNotice((prev) => !prev)}
+              onTogglePlugin={handleTogglePlugin}
+              plugins={plugins}
+            />
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+export default App;
