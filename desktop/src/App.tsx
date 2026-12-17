@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
+  AlertCircle,
   CheckCircle2,
   Folder,
+  Loader2,
   Lock,
   Moon,
   PanelLeft,
@@ -13,6 +15,7 @@ import {
   Sun,
   Terminal,
 } from "lucide-react";
+import type { AgentChatResponse } from "./api/api";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,15 +43,16 @@ interface AgentMessage {
   timestamp: string;
   steps?: string[];
   attachments?: string[];
+  isError?: boolean;
 }
 
 const INITIAL_CHATS: ChatHistoryItem[] = [
   { id: "task-1", title: "Arrange workspace windows", daysAgo: 0, pinned: true },
-  { id: "task-2", title: "Organize Downloads folder", daysAgo: 0 },
-  { id: "task-3", title: "Start local Docker services", daysAgo: 0 },
-  { id: "task-4", title: "Focus VS Code and terminal", daysAgo: 1 },
-  { id: "task-5", title: "Archive Q4 desktop screenshots", daysAgo: 3 },
-  { id: "task-6", title: "Clean temporary build caches", daysAgo: 8 },
+  // { id: "task-2", title: "Organize Downloads folder", daysAgo: 0 },
+  // { id: "task-3", title: "Start local Docker services", daysAgo: 0 },
+  // { id: "task-4", title: "Focus VS Code and terminal", daysAgo: 1 },
+  // { id: "task-5", title: "Archive Q4 desktop screenshots", daysAgo: 3 },
+  // { id: "task-6", title: "Clean temporary build caches", daysAgo: 8 },
 ];
 
 const INITIAL_MESSAGES: Record<string, AgentMessage[]> = {
@@ -153,6 +157,9 @@ function App() {
     useState<Record<string, AgentMessage[]>>(INITIAL_MESSAGES);
   const [plugins, setPlugins] = useState<PluginItem[]>(INITIAL_PLUGINS);
   const [settingsNotice, setSettingsNotice] = useState(false);
+  const [sessionId, setSessionId] = useState("default");
+  const [isAgentThinking, setIsAgentThinking] = useState(false);
+  const pendingChatIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark);
@@ -238,39 +245,57 @@ function App() {
       );
     }
 
-    const nowLabel = formatTimestamp();
-
     const userMessage: AgentMessage = {
       id: createId("msg-u"),
       role: "user",
       content: prompt,
-      timestamp: nowLabel,
+      timestamp: formatTimestamp(),
       attachments: files.map((file) => file.name),
     };
 
-    const pluginSummary =
-      enabledPlugins.length > 0
-        ? enabledPlugins.map((plugin) => plugin.name).join(", ")
-        : "No plugins enabled";
+    const resolvedId = targetId;
+    pendingChatIdRef.current = resolvedId;
+    setMessagesByChat((prev) => ({
+      ...prev,
+      [resolvedId]: [...(prev[resolvedId] ?? []), userMessage],
+    }));
+  };
+
+  const handleAgentResponse = (response: AgentChatResponse) => {
+    const resolvedId = pendingChatIdRef.current ?? activeChat?.id;
+    pendingChatIdRef.current = null;
+    if (!resolvedId) return;
 
     const assistantMessage: AgentMessage = {
       id: createId("msg-a"),
       role: "assistant",
-      content: `Queued task for execution (${enabledPlugins.length} active ${enabledPlugins.length === 1 ? "plugin" : "plugins"}).`,
-      timestamp: nowLabel,
-      steps: [
-        `Parsed prompt: "${shortTitle}"`,
-        `Available tools: ${pluginSummary}`,
-        ...(files.length > 0
-          ? [`Attached ${files.length} file(s): ${files.map((f) => f.name).join(", ")}`]
-          : []),
-      ],
+      content: response.reply,
+      timestamp: formatTimestamp(),
+      steps: [`Session: ${response.sessionId}`],
     };
 
-    const resolvedId = targetId;
     setMessagesByChat((prev) => ({
       ...prev,
-      [resolvedId]: [...(prev[resolvedId] ?? []), userMessage, assistantMessage],
+      [resolvedId]: [...(prev[resolvedId] ?? []), assistantMessage],
+    }));
+  };
+
+  const handleAgentError = (errorMessage: string) => {
+    const resolvedId = pendingChatIdRef.current ?? activeChat?.id;
+    pendingChatIdRef.current = null;
+    if (!resolvedId) return;
+
+    const errorReply: AgentMessage = {
+      id: createId("msg-err"),
+      role: "assistant",
+      content: errorMessage,
+      timestamp: formatTimestamp(),
+      isError: true,
+    };
+
+    setMessagesByChat((prev) => ({
+      ...prev,
+      [resolvedId]: [...(prev[resolvedId] ?? []), errorReply],
     }));
   };
 
@@ -386,13 +411,20 @@ function App() {
                                   <Bubble
                                     align={msg.role === "user" ? "end" : "start"}
                                     variant={
-                                      msg.role === "user"
-                                        ? "default"
-                                        : "secondary"
+                                      msg.isError
+                                        ? "destructive"
+                                        : msg.role === "user"
+                                          ? "default"
+                                          : "secondary"
                                     }
                                   >
                                     <BubbleContent className="space-y-2">
-                                      <p>{msg.content}</p>
+                                      <p className="whitespace-pre-wrap">
+                                        {msg.isError && (
+                                          <AlertCircle className="mr-1.5 inline size-3.5 align-text-bottom" />
+                                        )}
+                                        {msg.content}
+                                      </p>
                                       {msg.attachments &&
                                         msg.attachments.length > 0 && (
                                           <p className="text-xs opacity-80">
@@ -418,6 +450,21 @@ function App() {
                               </Message>
                             </MessageScrollerItem>
                           ))}
+                          {isAgentThinking && (
+                            <MessageScrollerItem scrollAnchor>
+                              <Message align="start">
+                                <MessageContent>
+                                  <MessageHeader>Zyper Agent</MessageHeader>
+                                  <Bubble align="start" variant="secondary">
+                                    <BubbleContent className="flex items-center gap-2 text-muted-foreground">
+                                      <Loader2 className="size-3.5 animate-spin" />
+                                      <span>Thinking…</span>
+                                    </BubbleContent>
+                                  </Bubble>
+                                </MessageContent>
+                              </Message>
+                            </MessageScrollerItem>
+                          )}
                         </MessageGroup>
                       </MessageScrollerContent>
                     </MessageScrollerViewport>
@@ -456,8 +503,13 @@ function App() {
           <ChatWindow
             className="shrink-0"
             compact
+            onError={handleAgentError}
+            onResponse={handleAgentResponse}
+            onSessionIdChange={setSessionId}
             onShowHistoryChange={setShowHistory}
             onSubmit={handlePromptSubmit}
+            onSubmittingChange={setIsAgentThinking}
+            sessionId={sessionId}
             showHistory={showHistory}
           />
         </section>

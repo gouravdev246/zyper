@@ -1,0 +1,28 @@
+import express, { Request, Response } from 'express';
+import dotenv from 'dotenv';
+import agentRouter from './modules/agent/agent.route.ts';
+import cors from "cors"
+dotenv.config();
+
+const app = express();
+
+
+const corsOptions = {
+  origin: ['http://localhost:5173', '*'], // Allowed domains
+  methods: ['GET', 'POST', 'PUT', 'DELETE'], // Allowed HTTP methods
+  allowedHeaders: ['Content-Type', 'Authorization'], // Allowed request headers
+  credentials: true // Required if sending cookies or authorization headers
+};
+
+
+app.use(cors(corsOptions));
+// Middleware to parse JSON bodies
+app.use(express.json());
+
+app.get('/', (req: Request, res: Response) => {
+  res.json({ message: 'Express + TypeScript Server is running' });
+});
+
+app.use('/api/agent', agentRouter);
+
+export default app 

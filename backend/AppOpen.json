@@ -1,0 +1,178 @@
+[
+  {
+    "success": true,
+    "target": "com.squirrel.MongoDBCompass.MongoDBCompass",
+    "resolvedTarget": "com.squirrel.MongoDBCompass.MongoDBCompass",
+    "method": "appsFolder",
+    "message": "Launched com.squirrel.MongoDBCompass.MongoDBCompass.",
+    "timestamp": "2026-12-16T18:36:04.836Z"
+  },
+  {
+    "success": true,
+    "target": "Docker.DockerForWindows.Settings",
+    "resolvedTarget": "Docker.DockerForWindows.Settings",
+    "method": "appsFolder",
+    "message": "Launched Docker.DockerForWindows.Settings.",
+    "timestamp": "2026-12-16T18:36:42.773Z"
+  },
+  {
+    "success": true,
+    "target": "winword",
+    "resolvedTarget": "winword",
+    "method": "shell",
+    "message": "Launched winword.",
+    "timestamp": "2026-12-17T09:23:07.010Z"
+  },
+  {
+    "success": true,
+    "target": "Microsoft.Office.WINWORD.EXE.15",
+    "resolvedTarget": "Microsoft.Office.WINWORD.EXE.15",
+    "method": "appsFolder",
+    "message": "Launched Microsoft.Office.WINWORD.EXE.15.",
+    "timestamp": "2026-12-17T09:33:35.717Z"
+  },
+  {
+    "success": true,
+    "target": "Microsoft.WindowsAlarms_8wekyb3d8bbwe!App",
+    "resolvedTarget": "Microsoft.WindowsAlarms_8wekyb3d8bbwe!App",
+    "method": "appsFolder",
+    "message": "Launched Microsoft.WindowsAlarms_8wekyb3d8bbwe!App.",
+    "timestamp": "2026-12-17T09:36:59.923Z"
+  },
+  {
+    "success": true,
+    "target": " {6D809377-6AF0-444B-8957-A3773F02200E}Gitcmdgit-gui.exe",
+    "resolvedTarget": "{6D809377-6AF0-444B-8957-A3773F02200E}Gitcmdgit-gui.exe",
+    "method": "appsFolder",
+    "message": "Launched {6D809377-6AF0-444B-8957-A3773F02200E}Gitcmdgit-gui.exe.",
+    "timestamp": "2026-12-17T09:37:30.012Z"
+  },
+  {
+    "success": true,
+    "target": "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
+    "resolvedTarget": "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
+    "method": "appsFolder",
+    "message": "Launched SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify.",
+    "timestamp": "2026-12-17T09:58:42.256Z"
+  },
+  {
+    "success": true,
+    "target": "Microsoft.Office.WINWORD.EXE.15",
+    "resolvedTarget": "Microsoft.Office.WINWORD.EXE.15",
+    "method": "appsFolder",
+    "message": "Launched Microsoft.Office.WINWORD.EXE.15.",
+    "timestamp": "2026-12-17T09:58:42.276Z"
+  },
+  {
+    "success": true,
+    "target": "Microsoft.Office.POWERPNT.EXE.15",
+    "resolvedTarget": "Microsoft.Office.POWERPNT.EXE.15",
+    "method": "appsFolder",
+    "message": "Launched Microsoft.Office.POWERPNT.EXE.15.",
+    "timestamp": "2026-12-17T09:58:42.284Z"
+  },
+  {
+    "success": true,
+    "target": "Microsoft.VisualStudioCode",
+    "resolvedTarget": "Microsoft.VisualStudioCode",
+    "method": "appsFolder",
+    "message": "Launched Microsoft.VisualStudioCode.",
+    "timestamp": "2026-12-17T09:58:42.294Z"
+  },
+  {
+    "success": true,
+    "target": "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
+    "resolvedTarget": "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
+    "method": "appsFolder",
+    "message": "Launched SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify.",
+    "timestamp": "2026-12-17T10:05:51.876Z"
+  },
+  {
+    "success": true,
+    "target": "Microsoft.Office.WINWORD.EXE.15",
+    "resolvedTarget": "Microsoft.Office.WINWORD.EXE.15",
+    "method": "appsFolder",
+    "message": "Launched Microsoft.Office.WINWORD.EXE.15.",
+    "timestamp": "2026-12-17T10:05:51.895Z"
+  },
+  {
+    "success": true,
+    "target": "Microsoft.Office.POWERPNT.EXE.15",
+    "resolvedTarget": "Microsoft.Office.POWERPNT.EXE.15",
+    "method": "appsFolder",
+    "message": "Launched Microsoft.Office.POWERPNT.EXE.15.",
+    "timestamp": "2026-12-17T10:05:51.904Z"
+  },
+  {
+    "success": true,
+    "target": "Microsoft.VisualStudioCode",
+    "resolvedTarget": "Microsoft.VisualStudioCode",
+    "method": "appsFolder",
+    "message": "Launched Microsoft.VisualStudioCode.",
+    "timestamp": "2026-12-17T10:05:51.912Z"
+  },
+  {
+    "success": true,
+    "target": "Instagram",
+    "resolvedTarget": "Facebook.InstagramBeta_8xx8rvfyw5nnt!App",
+    "method": "appsFolder",
+    "message": "Launched Facebook.InstagramBeta_8xx8rvfyw5nnt!App.",
+    "timestamp": "2026-12-17T10:29:51.685Z"
+  },
+  {
+    "success": true,
+    "target": "Visual Studio Code",
+    "resolvedTarget": "Microsoft.VisualStudioCode",
+    "method": "appsFolder",
+    "message": "Launched Microsoft.VisualStudioCode.",
+    "timestamp": "2026-12-17T10:29:54.518Z"
+  },
+  {
+    "success": true,
+    "target": "Spotify",
+    "resolvedTarget": "Spotify",
+    "method": "shell",
+    "message": "Launched Spotify.",
+    "timestamp": "2026-12-17T10:29:57.316Z"
+  },
+  {
+    "success": true,
+    "target": "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
+    "resolvedTarget": "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
+    "method": "appsFolder",
+    "message": "Launched SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify.",
+    "timestamp": "2026-12-17T11:29:57.605Z"
+  },
+  {
+    "success": true,
+    "target": "Docker.DockerForWindows.Settings",
+    "resolvedTarget": "Docker.DockerForWindows.Settings",
+    "method": "appsFolder",
+    "message": "Launched Docker.DockerForWindows.Settings.",
+    "timestamp": "2026-12-17T11:31:12.280Z"
+  },
+  {
+    "success": true,
+    "target": "Google Chrome",
+    "resolvedTarget": "Chrome",
+    "method": "appsFolder",
+    "message": "Launched Chrome.",
+    "timestamp": "2026-12-17T11:31:12.303Z"
+  },
+  {
+    "success": true,
+    "target": "Notepad",
+    "resolvedTarget": "Notepad",
+    "method": "shell",
+    "message": "Launched Notepad.",
+    "timestamp": "2026-12-17T11:31:14.498Z"
+  },
+  {
+    "success": true,
+    "target": "chrome",
+    "resolvedTarget": "chrome",
+    "method": "shell",
+    "message": "Launched chrome.",
+    "timestamp": "2026-12-17T11:31:15.514Z"
+  }
+]

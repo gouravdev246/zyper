@@ -11,6 +11,7 @@ import {
   IconHistory,
   IconLayoutDashboard,
   IconLink,
+  IconLoader2,
   IconPaperclip,
   IconPlayerPlay,
   IconPlus,
@@ -20,6 +21,11 @@ import {
 } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent } from "react";
+import {
+  getApiErrorMessage,
+  sendAgentChat,
+  type AgentChatResponse,
+} from "../api/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -49,7 +55,12 @@ const ACTIONS = [
 ];
 
 export interface ChatWindowProps {
-  onSubmit?: (prompt: string, files: AttachedFile[]) => void;
+  onSubmit?: (prompt: string, files: AttachedFile[], sessionId: string) => void;
+  onResponse?: (response: AgentChatResponse, prompt: string) => void;
+  onError?: (errorMessage: string, prompt: string) => void;
+  onSubmittingChange?: (isSubmitting: boolean) => void;
+  sessionId?: string;
+  onSessionIdChange?: (sessionId: string) => void;
   compact?: boolean;
   showHistory?: boolean;
   onShowHistoryChange?: (show: boolean) => void;
@@ -58,15 +69,32 @@ export interface ChatWindowProps {
 
 export function ChatWindow({
   onSubmit,
+  onResponse,
+  onError,
+  onSubmittingChange,
+  sessionId: controlledSessionId,
+  onSessionIdChange,
   compact = false,
   showHistory: controlledShowHistory,
   onShowHistoryChange,
   className,
 }: ChatWindowProps) {
   const [prompt, setPrompt] = useState("");
+  const [internalSessionId, setInternalSessionId] = useState("default");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [latestReply, setLatestReply] = useState<AgentChatResponse | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const currentSessionId = controlledSessionId ?? internalSessionId;
+  const setSessionId = (nextSessionId: string) => {
+    if (controlledSessionId === undefined) {
+      setInternalSessionId(nextSessionId);
+    }
+    onSessionIdChange?.(nextSessionId);
+  };
 
   const [settings, setSettings] = useState({
     autoComplete: true,
@@ -99,11 +127,34 @@ export function ChatWindow({
       setAttachedFiles((prev) => [...prev, attachedFile]);
     }
   };
-  const submitPrompt = () => {
-    if (prompt.trim() && onSubmit) {
-      onSubmit(prompt.trim(), attachedFiles);
-      setPrompt("");
-      setAttachedFiles([]);
+  const submitPrompt = async () => {
+    const trimmedPrompt = prompt.trim();
+    if (!trimmedPrompt || isSubmitting) return;
+
+    const activeSessionId = currentSessionId.trim() || "default";
+    const filesSnapshot = attachedFiles;
+
+    setError(null);
+    setIsSubmitting(true);
+    onSubmittingChange?.(true);
+    onSubmit?.(trimmedPrompt, filesSnapshot, activeSessionId);
+    setPrompt("");
+    setAttachedFiles([]);
+
+    try {
+      const response = await sendAgentChat({
+        message: trimmedPrompt,
+        sessionId: activeSessionId,
+      });
+      setLatestReply(response);
+      onResponse?.(response, trimmedPrompt);
+    } catch (err) {
+      const errorMessage = getApiErrorMessage(err);
+      setError(errorMessage);
+      onError?.(errorMessage, trimmedPrompt);
+    } finally {
+      setIsSubmitting(false);
+      onSubmittingChange?.(false);
     }
   };
   const updateSetting = (key: keyof typeof settings, value: boolean) => {
@@ -371,19 +422,50 @@ export function ChatWindow({
               </DropdownMenu>
             </div>
 
-            <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
+            <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+              <label className="flex items-center gap-1.5 rounded-md border border-border/70 bg-muted/40 px-2 py-1 text-xs text-muted-foreground focus-within:border-ring">
+                <span className="shrink-0 select-none">Session</span>
+                <input
+                  aria-label="Session ID"
+                  className="w-24 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground/70 sm:w-28"
+                  onChange={(e) => setSessionId(e.target.value)}
+                  placeholder="default"
+                  type="text"
+                  value={currentSessionId}
+                />
+              </label>
+
               <Button
                 aria-label="Send message"
                 className="rounded-md"
-                disabled={!prompt.trim()}
+                disabled={!prompt.trim() || isSubmitting}
                 size="icon-sm"
                 type="submit"
                 variant="default"
               >
-                <IconArrowUp size={16} />
+                {isSubmitting ? (
+                  <IconLoader2 className="animate-spin" size={16} />
+                ) : (
+                  <IconArrowUp size={16} />
+                )}
               </Button>
             </div>
           </div>
+
+          {error && (
+            <p className="mt-2 px-1 text-xs text-destructive" role="alert">
+              {error}
+            </p>
+          )}
+
+          {!onResponse && latestReply && (
+            <div className="mt-2 rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-xs text-foreground">
+              <div className="mb-1 text-[11px] font-medium text-muted-foreground">
+                Session: {latestReply.sessionId}
+              </div>
+              <p className="whitespace-pre-wrap">{latestReply.reply}</p>
+            </div>
+          )}
 
           <div
             className={cn(
