@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { z } from 'zod';
-import { clearAgentMemory, runAgent } from './agent.service.ts';
+import { clearAgentMemory, runAgent, transcribeAudioBuffer } from './agent.service.ts';
 
 const chatSchema = z.object({
   message: z.string().trim().min(1, 'message is required'),
@@ -28,6 +28,62 @@ export async function chatWithAgent(req: Request, res: Response): Promise<void> 
     });
   } catch (error) {
     console.error('[AgentController] chatWithAgent error:', error);
+    res.status(500).json({
+      success: false,
+      message: error instanceof Error ? error.message : 'Internal server error',
+    });
+  }
+}
+
+const voiceSchema = z.object({
+  audioBase64: z.string().trim().min(1, 'audioBase64 is required'),
+  mimeType: z.string().trim().min(1).optional().default('audio/wav'),
+  sessionId: z.string().trim().min(1).optional().default('default'),
+});
+
+export async function voiceWithAgent(req: Request, res: Response): Promise<void> {
+  const parsed = voiceSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      success: false,
+      message: parsed.error.issues[0]?.message ?? 'Invalid voice payload',
+    });
+    return;
+  }
+
+  const { audioBase64, mimeType, sessionId } = parsed.data;
+
+  try {
+    const cleanBase64 = audioBase64.includes(',') ? audioBase64.split(',')[1] : audioBase64;
+    const audioBuffer = Buffer.from(cleanBase64, 'base64');
+    if (audioBuffer.length < 100) {
+      res.status(400).json({
+        success: false,
+        message: 'Recorded audio is empty',
+      });
+      return;
+    }
+
+    const transcript = await transcribeAudioBuffer(audioBuffer, mimeType);
+    if (!transcript) {
+      res.status(200).json({
+        success: true,
+        sessionId,
+        transcript: '',
+        reply: '',
+      });
+      return;
+    }
+
+    const reply = await runAgent(transcript, sessionId);
+    res.status(200).json({
+      success: true,
+      sessionId,
+      transcript,
+      reply,
+    });
+  } catch (error) {
+    console.error('[AgentController] voiceWithAgent error:', error);
     res.status(500).json({
       success: false,
       message: error instanceof Error ? error.message : 'Internal server error',

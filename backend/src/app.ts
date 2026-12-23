@@ -16,8 +16,8 @@ const corsOptions = {
 
 
 app.use(cors(corsOptions));
-// Middleware to parse JSON bodies
-app.use(express.json());
+// Middleware to parse JSON bodies (allow base64 voice payloads)
+app.use(express.json({ limit: '15mb' }));
 
 app.get('/', (req: Request, res: Response) => {
   res.json({ message: 'Express + TypeScript Server is running' });

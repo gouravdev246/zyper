@@ -12,6 +12,7 @@ import {
   IconLayoutDashboard,
   IconLink,
   IconLoader2,
+  IconMicrophone,
   IconPaperclip,
   IconPlayerPlay,
   IconPlus,
@@ -19,7 +20,7 @@ import {
   IconTemplate,
   IconX,
 } from "@tabler/icons-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent } from "react";
 import {
   getApiErrorMessage,
@@ -64,6 +65,10 @@ export interface ChatWindowProps {
   compact?: boolean;
   showHistory?: boolean;
   onShowHistoryChange?: (show: boolean) => void;
+  focusTrigger?: number;
+  isVoiceCapturing?: boolean;
+  onVoiceTrigger?: () => void;
+  onVoiceCancel?: () => void;
   className?: string;
 }
 
@@ -77,6 +82,10 @@ export function ChatWindow({
   compact = false,
   showHistory: controlledShowHistory,
   onShowHistoryChange,
+  focusTrigger,
+  isVoiceCapturing = false,
+  onVoiceTrigger,
+  onVoiceCancel,
   className,
 }: ChatWindowProps) {
   const [prompt, setPrompt] = useState("");
@@ -87,6 +96,13 @@ export function ChatWindow({
   const [isDragOver, setIsDragOver] = useState(false);
   const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (focusTrigger) {
+      textareaRef.current?.focus();
+    }
+  }, [focusTrigger]);
 
   const currentSessionId = controlledSessionId ?? internalSessionId;
   const setSessionId = (nextSessionId: string) => {
@@ -276,6 +292,7 @@ export function ChatWindow({
             onChange={handleTextareaChange}
             onKeyDown={handleKeyDown}
             placeholder="Ask anything"
+            ref={textareaRef}
             value={prompt}
           />
 
@@ -434,6 +451,33 @@ export function ChatWindow({
                   value={currentSessionId}
                 />
               </label>
+
+              {onVoiceTrigger && (
+                <Button
+                  aria-label={
+                    isVoiceCapturing
+                      ? "Cancel voice command"
+                      : "Speak a command"
+                  }
+                  className={cn(
+                    "rounded-md",
+                    isVoiceCapturing &&
+                      "border-sky-500/60 bg-sky-500/15 text-sky-400 animate-pulse",
+                  )}
+                  disabled={isSubmitting}
+                  onClick={isVoiceCapturing ? onVoiceCancel : onVoiceTrigger}
+                  size="icon-sm"
+                  title={
+                    isVoiceCapturing
+                      ? "Listening for command… click to cancel"
+                      : "Speak command (Ctrl+Shift+Z)"
+                  }
+                  type="button"
+                  variant="outline"
+                >
+                  <IconMicrophone size={16} />
+                </Button>
+              )}
 
               <Button
                 aria-label="Send message"

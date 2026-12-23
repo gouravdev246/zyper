@@ -1,9 +1,11 @@
 import 'dotenv/config';
+import Groq, { toFile } from 'groq-sdk';
 import { ChatGroq } from '@langchain/groq';
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { Redis } from 'ioredis';
 import { createAgent } from 'langchain';
 import { appTools } from '../../tools/appTools.ts';
+import { browserTools } from '../../tools/browserTools.ts';
 
 type ChatMessage = {
   role: 'user' | 'assistant';
@@ -31,11 +33,15 @@ const model = new ChatGoogleGenerativeAI({
   temperature: 0,
 });
 
+// const model = new ChatGroq({
+//   model: "openai/gpt-oss-120b",
+//   temperature: 0,
+// });
 export const agent = createAgent({
   model,
-  tools: appTools,
+  tools: [...appTools, ...browserTools],
   systemPrompt:
-    'You are Zyper, a helpful Windows desktop assistant. Use the available tools to check installed or running apps, launch or close applications, and open configured workspaces accurately. Always verify app names/AppIDs with tools when unsure, and keep responses concise.',
+    'You are Zyper, a helpful Windows desktop and browser assistant. Use the available tools to check installed or running apps, launch or close applications, open configured workspaces, and interact with Chrome (navigate, snapshot, click, type, scroll) accurately. Always verify app names/AppIDs or page elements with tools when unsure, and keep responses concise.',
 });
 
 async function getRedisClient(): Promise<Redis | null> {
@@ -87,18 +93,54 @@ export async function clearAgentMemory(sessionId = 'default'): Promise<void> {
 }
 
 export async function runAgent(userMessage: string, sessionId = 'default'): Promise<string> {
-  const history = await getMemory(sessionId);
-  const messages: ChatMessage[] = [...history, { role: 'user', content: userMessage }];
+  const start = performance.now();
 
-  const result = await agent.invoke({ messages });
-  console.log(result)
+  // const history = await getMemory(sessionId);
+  const messages: ChatMessage[] = [{ role: 'user', content: userMessage }];
+
+  const result = await agent.invoke({ messages }, {recursionLimit: 69});
+  // console.log(result)
   const lastMessage = result.messages[result.messages.length - 1];
   const reply =
     typeof lastMessage?.content === 'string'
       ? lastMessage.content
       : JSON.stringify(lastMessage?.content ?? '');
 
-  await saveMemory(sessionId, [...messages, { role: 'assistant', content: reply }]);
+  // await saveMemory(sessionId, [...messages, { role: 'assistant', content: reply }]);
+  const end = performance.now();
+  console.log(`Execution time of runAgent: ${(end - start).toFixed(3)} ms`);
 
   return reply;
+}
+
+const groq = new Groq({
+  apiKey: process.env.GROQ_API_KEY,
+});
+
+export async function transcribeAudioBuffer(
+  audioBuffer: Buffer,
+  mimeType = 'audio/wav'
+): Promise<string> {
+  const start = performance.now();
+
+  const apiKey = process.env.GROQ_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error('GROQ_API_KEY is not configured for voice transcription.');
+  }
+
+  const ext = mimeType.includes('webm') ? 'webm' : mimeType.includes('mp3') ? 'mp3' : 'wav';
+  const file = await toFile(audioBuffer, `command.${ext}`, { type: mimeType });
+
+  const transcription = await groq.audio.transcriptions.create({
+    file,
+    model: 'whisper-large-v3',
+    temperature: 0,
+    response_format: 'verbose_json',
+    language: 'en',
+  });
+  const end = performance.now();
+  console.log(`Execution time Transcribe: ${(end - start).toFixed(3)} ms`);
+  console.log(transcription.text)
+
+  return (transcription.text ?? '').trim();
 }

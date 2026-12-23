@@ -19,6 +19,19 @@ export interface AgentChatResponse {
   reply: string;
 }
 
+export interface AgentVoiceRequest {
+  audioBase64: string;
+  mimeType?: string;
+  sessionId?: string;
+}
+
+export interface AgentVoiceResponse {
+  success: boolean;
+  sessionId: string;
+  transcript: string;
+  reply: string;
+}
+
 export interface AgentApiError {
   success: false;
   message: string;
@@ -34,6 +47,20 @@ export async function sendAgentChat({
     : { message };
 
   const { data } = await api.post<AgentChatResponse>("/api/agent/chat", payload);
+  return data;
+}
+
+export async function sendAgentVoice({
+  audioBase64,
+  mimeType = "audio/wav",
+  sessionId,
+}: AgentVoiceRequest): Promise<AgentVoiceResponse> {
+  const trimmedSessionId = sessionId?.trim();
+  const payload: AgentVoiceRequest = trimmedSessionId
+    ? { audioBase64, mimeType, sessionId: trimmedSessionId }
+    : { audioBase64, mimeType };
+
+  const { data } = await api.post<AgentVoiceResponse>("/api/agent/voice", payload);
   return data;
 }
 

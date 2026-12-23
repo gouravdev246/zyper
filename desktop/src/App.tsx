@@ -15,7 +15,17 @@ import {
   Sun,
   Terminal,
 } from "lucide-react";
-import type { AgentChatResponse } from "./api/api";
+import {
+  getApiErrorMessage,
+  sendAgentVoice,
+  type AgentChatResponse,
+} from "./api/api";
+import type {
+  WakeWordConfigPatch,
+  WakeWordDetectionEvent,
+  WakeWordState,
+  WakeWordTelemetry,
+} from "./types/electron";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +45,7 @@ import {
 import { ChatHistory, type ChatHistoryItem } from "./components/ChatHistory";
 import { ChatWindow } from "./components/ChatWindow";
 import { PluginSideBar, type PluginItem } from "./components/SideBar-Pulgins";
+import { WakeWordControls } from "./components/WakeWordControls";
 
 interface AgentMessage {
   id: string;
@@ -159,11 +170,187 @@ function App() {
   const [settingsNotice, setSettingsNotice] = useState(false);
   const [sessionId, setSessionId] = useState("default");
   const [isAgentThinking, setIsAgentThinking] = useState(false);
+  const [wakeWordState, setWakeWordState] = useState<WakeWordState | null>(null);
+  const [wakeTelemetry, setWakeTelemetry] = useState<WakeWordTelemetry | null>(
+    null,
+  );
+  const [lastWakeDetection, setLastWakeDetection] =
+    useState<WakeWordDetectionEvent | null>(null);
+  const [isVoiceCapturing, setIsVoiceCapturing] = useState(false);
+  const [wakeFocusTrigger, setWakeFocusTrigger] = useState(0);
   const pendingChatIdRef = useRef<string | null>(null);
+  const sessionIdRef = useRef(sessionId);
+  const activeChatIdRef = useRef(activeChatId);
+  const wakeAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    sessionIdRef.current = sessionId;
+  }, [sessionId]);
+
+  useEffect(() => {
+    activeChatIdRef.current = activeChatId;
+  }, [activeChatId]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark);
   }, [isDark]);
+
+  useEffect(() => {
+    const audio = new Audio("./weakupsound.mp3");
+    audio.preload = "auto";
+    wakeAudioRef.current = audio;
+
+    const bridge = window.zyperDesktop;
+    if (!bridge) return;
+
+    let active = true;
+    let clearDetectionTimer: ReturnType<typeof setTimeout> | undefined;
+
+    bridge
+      .getWakeWordState()
+      .then((initialState) => {
+        if (active) setWakeWordState(initialState);
+      })
+      .catch(() => {});
+
+    const unsubState = bridge.onWakeWordState((nextState) => {
+      setWakeWordState(nextState);
+      if (nextState.status !== "capturing") {
+        setIsVoiceCapturing(false);
+      }
+    });
+
+    const unsubTelemetry = bridge.onWakeWordTelemetry((telemetry) => {
+      setWakeTelemetry(telemetry);
+    });
+
+    const unsubDetected = bridge.onWakeWordDetected((event) => {
+      setLastWakeDetection(event);
+      setWakeFocusTrigger((count) => count + 1);
+
+      if (wakeAudioRef.current) {
+        wakeAudioRef.current.currentTime = 0;
+        void wakeAudioRef.current.play().catch(() => {});
+      }
+
+      if (clearDetectionTimer) clearTimeout(clearDetectionTimer);
+      clearDetectionTimer = setTimeout(() => {
+        setLastWakeDetection(null);
+      }, 3000);
+    });
+
+    const unsubCapturing = bridge.onVoiceCapturing(() => {
+      setIsVoiceCapturing(true);
+    });
+
+    const unsubCommandAudio = bridge.onVoiceCommandAudio((payload) => {
+      setIsVoiceCapturing(false);
+      setIsAgentThinking(true);
+
+      const currentSession = sessionIdRef.current;
+      void sendAgentVoice({
+        audioBase64: payload.audioBase64,
+        mimeType: payload.mimeType,
+        sessionId: currentSession,
+      })
+        .then((res) => {
+          if (!res.transcript) {
+            return;
+          }
+
+          let targetId = activeChatIdRef.current;
+          const shortTitle =
+            res.transcript.length > 38
+              ? `${res.transcript.slice(0, 38).trimEnd()}…`
+              : res.transcript;
+
+          if (!targetId) {
+            targetId = createId("task");
+            const created: ChatHistoryItem = {
+              id: targetId,
+              title: shortTitle,
+              daysAgo: 0,
+            };
+            setChats((prev) => [created, ...prev]);
+            setActiveChatId(targetId);
+          } else {
+            setChats((prev) =>
+              prev.map((item) =>
+                item.id === targetId && item.title === "New task"
+                  ? { ...item, title: shortTitle }
+                  : item,
+              ),
+            );
+          }
+
+          const userMessage: AgentMessage = {
+            id: createId("msg-u"),
+            role: "user",
+            content: res.transcript,
+            timestamp: formatTimestamp(),
+          };
+          const assistantMessage: AgentMessage = {
+            id: createId("msg-a"),
+            role: "assistant",
+            content: res.reply,
+            timestamp: formatTimestamp(),
+            steps: [`Voice • Session: ${res.sessionId}`],
+          };
+
+          setMessagesByChat((prev) => ({
+            ...prev,
+            [targetId]: [
+              ...(prev[targetId] ?? []),
+              userMessage,
+              assistantMessage,
+            ],
+          }));
+        })
+        .catch((err: unknown) => {
+          const targetId = activeChatIdRef.current;
+          if (!targetId) return;
+          const errorReply: AgentMessage = {
+            id: createId("msg-err"),
+            role: "assistant",
+            content: getApiErrorMessage(err),
+            timestamp: formatTimestamp(),
+            isError: true,
+          };
+          setMessagesByChat((prev) => ({
+            ...prev,
+            [targetId]: [...(prev[targetId] ?? []), errorReply],
+          }));
+        })
+        .finally(() => {
+          setIsAgentThinking(false);
+        });
+    });
+
+    const unsubCommandTimeout = bridge.onVoiceCommandTimeout(() => {
+      setIsVoiceCapturing(false);
+    });
+
+    return () => {
+      active = false;
+      if (clearDetectionTimer) clearTimeout(clearDetectionTimer);
+      unsubState();
+      unsubTelemetry();
+      unsubDetected();
+      unsubCapturing();
+      unsubCommandAudio();
+      unsubCommandTimeout();
+    };
+  }, []);
+
+  const handleToggleWakeWord = async (enabled?: boolean) => {
+    const nextState = await window.zyperDesktop?.toggleWakeWord(enabled);
+    if (nextState) setWakeWordState(nextState);
+  };
+
+  const handleUpdateWakeWordConfig = async (patch: WakeWordConfigPatch) => {
+    const nextState = await window.zyperDesktop?.updateWakeWordConfig(patch);
+    if (nextState) setWakeWordState(nextState);
+  };
 
   const activeChat = chats.find((chat) => chat.id === activeChatId) ?? chats[0];
   const activeMessages = activeChat
@@ -326,6 +513,13 @@ function App() {
         </div>
 
         <div className="flex items-center gap-1">
+          <WakeWordControls
+            lastDetection={lastWakeDetection}
+            onToggle={handleToggleWakeWord}
+            onUpdateConfig={handleUpdateWakeWordConfig}
+            state={wakeWordState}
+            telemetry={wakeTelemetry}
+          />
           <Button
             aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
             onClick={() => setIsDark((prev) => !prev)}
@@ -503,12 +697,24 @@ function App() {
           <ChatWindow
             className="shrink-0"
             compact
+            focusTrigger={wakeFocusTrigger}
+            isVoiceCapturing={isVoiceCapturing}
             onError={handleAgentError}
             onResponse={handleAgentResponse}
             onSessionIdChange={setSessionId}
             onShowHistoryChange={setShowHistory}
             onSubmit={handlePromptSubmit}
             onSubmittingChange={setIsAgentThinking}
+            onVoiceCancel={
+              window.zyperDesktop
+                ? () => void window.zyperDesktop?.cancelCapture()
+                : undefined
+            }
+            onVoiceTrigger={
+              window.zyperDesktop
+                ? () => void window.zyperDesktop?.triggerCapture()
+                : undefined
+            }
             sessionId={sessionId}
             showHistory={showHistory}
           />
