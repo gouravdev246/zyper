@@ -1,0 +1,34 @@
+{
+  "coding": {
+    "name": "Coding",
+    "aliases": [
+      "dev"
+    ],
+    "actions": [
+      {
+        "name": "Antigravity",
+        "target": "Google.Antigravity"
+      },
+      {
+        "name": "Google Chrome",
+        "target": "Chrome"
+      },
+      {
+        "name": "Postman",
+        "target": "com.squirrel.Postman.Postman"
+      }
+    ]
+  },
+  "study": {
+    "name": "Study",
+    "aliases": [
+      "study"
+    ],
+    "actions": [
+      {
+        "name": "Google Chrome",
+        "target": "Chrome"
+      }
+    ]
+  }
+}

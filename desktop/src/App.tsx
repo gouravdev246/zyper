@@ -10,6 +10,7 @@ import {
   PanelLeft,
   PanelRight,
   Play,
+  Settings as SettingsIcon,
   Sparkles,
   SquareTerminal,
   Sun,
@@ -44,6 +45,7 @@ import {
 } from "@/components/ui/message-scroller";
 import { ChatHistory, type ChatHistoryItem } from "./components/ChatHistory";
 import { ChatWindow } from "./components/ChatWindow";
+import { Settings } from "./components/Settings";
 import { PluginSideBar, type PluginItem } from "./components/SideBar-Pulgins";
 import { WakeWordControls } from "./components/WakeWordControls";
 
@@ -167,7 +169,7 @@ function App() {
   const [messagesByChat, setMessagesByChat] =
     useState<Record<string, AgentMessage[]>>(INITIAL_MESSAGES);
   const [plugins, setPlugins] = useState<PluginItem[]>(INITIAL_PLUGINS);
-  const [settingsNotice, setSettingsNotice] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [sessionId, setSessionId] = useState("default");
   const [isAgentThinking, setIsAgentThinking] = useState(false);
   const [wakeWordState, setWakeWordState] = useState<WakeWordState | null>(null);
@@ -194,6 +196,17 @@ function App() {
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark);
   }, [isDark]);
+
+  useEffect(() => {
+    if (!showSettings) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setShowSettings(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showSettings]);
 
   useEffect(() => {
     const audio = new Audio("./weakupsound.mp3");
@@ -543,11 +556,11 @@ function App() {
 
       <main className="flex min-h-0 flex-1 gap-3 overflow-hidden p-3">
         {showHistory && (
-          <aside className="hidden h-full w-[272px] shrink-0 md:block">
+          <aside className="hidden h-full w-[272px] shrink-0 flex-col overflow-hidden rounded-2xl border border-border/80 bg-[#f9f9fb] dark:bg-[#1c1c1e] md:flex">
             <ChatHistory
               activeId={activeChatId}
               chats={chats}
-              className="h-full! max-w-none rounded-2xl border border-border/80 [box-shadow:none]"
+              className="h-auto! min-h-0 flex-1 max-w-none rounded-none [box-shadow:none]"
               onDelete={handleDeleteChat}
               onNew={handleNewChat}
               onOpen={(chat) => setActiveChatId(chat.id)}
@@ -555,6 +568,19 @@ function App() {
               onRename={handleRenameChat}
               theme="auto"
             />
+            <footer className="flex shrink-0 items-center justify-between border-t border-border/70 px-2.5 py-2">
+              <Button
+                aria-label="Open settings"
+                className="gap-2 text-muted-foreground hover:text-foreground"
+                onClick={() => setShowSettings(true)}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                <SettingsIcon className="size-4" />
+                <span className="text-xs">Settings</span>
+              </Button>
+            </footer>
           </aside>
         )}
 
@@ -569,15 +595,6 @@ function App() {
               </div>
 
               <div className="flex items-center gap-2">
-                {settingsNotice && (
-                  <button
-                    className="rounded-full border border-border/70 bg-muted/50 px-2.5 py-0.5 text-xs text-muted-foreground hover:text-foreground"
-                    onClick={() => setSettingsNotice(false)}
-                    type="button"
-                  >
-                    {enabledPlugins.length} plugins configured
-                  </button>
-                )}
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 text-xs text-muted-foreground">
                   <span className="size-1.5 rounded-full bg-teal-500" />
                   {enabledPlugins.length} active
@@ -724,13 +741,28 @@ function App() {
           <div className="hidden h-full w-[300px] shrink-0 lg:block">
             <PluginSideBar
               className="h-full max-w-none"
-              onOpenSettings={() => setSettingsNotice((prev) => !prev)}
+              onOpenSettings={() => setShowSettings(true)}
               onTogglePlugin={handleTogglePlugin}
               plugins={plugins}
             />
           </div>
         )}
       </main>
+
+      {showSettings && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setShowSettings(false);
+            }
+          }}
+        >
+          <div className="h-[min(86vh,760px)] w-full max-w-6xl">
+            <Settings onClose={() => setShowSettings(false)} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

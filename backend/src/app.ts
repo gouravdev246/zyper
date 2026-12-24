@@ -1,6 +1,7 @@
 import express, { Request, Response } from 'express';
 import dotenv from 'dotenv';
 import agentRouter from './modules/agent/agent.route.ts';
+import serviceRouter from "./modules/services/service.route.ts"
 import cors from "cors"
 dotenv.config();
 
@@ -24,5 +25,6 @@ app.get('/', (req: Request, res: Response) => {
 });
 
 app.use('/api/agent', agentRouter);
+app.use('/api/service' , serviceRouter) ;
 
 export default app 

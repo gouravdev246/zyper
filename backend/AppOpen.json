@@ -550,5 +550,181 @@
     "method": "appsFolder",
     "message": "Launched Chrome.",
     "timestamp": "2026-12-23T20:51:39.872Z"
+  },
+  {
+    "success": true,
+    "target": "Microsoft.VisualStudioCode",
+    "resolvedTarget": "Microsoft.VisualStudioCode",
+    "method": "appsFolder",
+    "message": "Launched Microsoft.VisualStudioCode.",
+    "timestamp": "2026-12-24T13:36:15.343Z"
+  },
+  {
+    "success": true,
+    "target": "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
+    "resolvedTarget": "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
+    "method": "appsFolder",
+    "message": "Launched SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify.",
+    "timestamp": "2026-12-24T13:36:15.366Z"
+  },
+  {
+    "success": true,
+    "target": "Spotify",
+    "resolvedTarget": "Spotify",
+    "method": "shell",
+    "message": "Launched Spotify.",
+    "timestamp": "2026-12-24T14:11:36.859Z"
+  },
+  {
+    "success": true,
+    "target": "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
+    "resolvedTarget": "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
+    "method": "appsFolder",
+    "message": "Launched SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify.",
+    "timestamp": "2026-12-24T14:13:07.065Z"
+  },
+  {
+    "success": true,
+    "target": "notepad",
+    "resolvedTarget": "notepad",
+    "method": "shell",
+    "message": "Launched notepad.",
+    "timestamp": "2026-12-24T14:14:26.407Z"
+  },
+  {
+    "success": true,
+    "target": "Spotify",
+    "resolvedTarget": "Spotify",
+    "method": "shell",
+    "message": "Launched Spotify.",
+    "timestamp": "2026-12-24T14:21:37.321Z"
+  },
+  {
+    "success": true,
+    "target": "notepad",
+    "resolvedTarget": "notepad",
+    "method": "shell",
+    "message": "Launched notepad.",
+    "timestamp": "2026-12-24T14:23:04.554Z"
+  },
+  {
+    "success": true,
+    "target": "WhatsApp",
+    "resolvedTarget": "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App",
+    "method": "appsFolder",
+    "message": "Launched 5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App.",
+    "timestamp": "2026-12-24T14:27:02.297Z"
+  },
+  {
+    "success": true,
+    "target": "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App",
+    "resolvedTarget": "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App",
+    "method": "appsFolder",
+    "message": "Launched 5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App.",
+    "timestamp": "2026-12-24T14:50:25.175Z"
+  },
+  {
+    "success": true,
+    "target": "Spotify",
+    "resolvedTarget": "Spotify",
+    "method": "shell",
+    "message": "Launched Spotify.",
+    "timestamp": "2026-12-24T14:52:03.747Z"
+  },
+  {
+    "success": true,
+    "target": "Spotify",
+    "resolvedTarget": "Spotify",
+    "method": "shell",
+    "message": "Launched Spotify.",
+    "timestamp": "2026-12-24T14:53:02.080Z"
+  },
+  {
+    "success": true,
+    "target": "Spotify",
+    "resolvedTarget": "Spotify",
+    "method": "shell",
+    "message": "Launched Spotify.",
+    "timestamp": "2026-12-24T15:01:44.237Z"
+  },
+  {
+    "success": true,
+    "target": "Facebook.InstagramBeta_8xx8rvfyw5nnt!App",
+    "resolvedTarget": "Facebook.InstagramBeta_8xx8rvfyw5nnt!App",
+    "method": "appsFolder",
+    "message": "Launched Facebook.InstagramBeta_8xx8rvfyw5nnt!App.",
+    "timestamp": "2026-12-24T15:03:25.587Z"
+  },
+  {
+    "success": true,
+    "target": "Instagram",
+    "resolvedTarget": "Facebook.InstagramBeta_8xx8rvfyw5nnt!App",
+    "method": "appsFolder",
+    "message": "Launched Facebook.InstagramBeta_8xx8rvfyw5nnt!App.",
+    "timestamp": "2026-12-24T15:03:51.460Z"
+  },
+  {
+    "success": true,
+    "target": "Google.Antigravity",
+    "resolvedTarget": "Google.Antigravity",
+    "method": "appsFolder",
+    "message": "Launched Google.Antigravity.",
+    "timestamp": "2026-12-24T16:35:46.566Z"
+  },
+  {
+    "success": true,
+    "target": "Chrome",
+    "resolvedTarget": "Chrome",
+    "method": "appsFolder",
+    "message": "Launched Chrome.",
+    "timestamp": "2026-12-24T16:35:46.585Z"
+  },
+  {
+    "success": true,
+    "target": "com.squirrel.Postman.Postman",
+    "resolvedTarget": "com.squirrel.Postman.Postman",
+    "method": "appsFolder",
+    "message": "Launched com.squirrel.Postman.Postman.",
+    "timestamp": "2026-12-24T16:35:48.515Z"
+  },
+  {
+    "success": true,
+    "target": "Google.Antigravity",
+    "resolvedTarget": "Google.Antigravity",
+    "method": "appsFolder",
+    "message": "Launched Google.Antigravity.",
+    "timestamp": "2026-12-24T16:37:08.687Z"
+  },
+  {
+    "success": true,
+    "target": "Chrome",
+    "resolvedTarget": "Chrome",
+    "method": "appsFolder",
+    "message": "Launched Chrome.",
+    "timestamp": "2026-12-24T16:37:08.696Z"
+  },
+  {
+    "success": true,
+    "target": "com.squirrel.Postman.Postman",
+    "resolvedTarget": "com.squirrel.Postman.Postman",
+    "method": "appsFolder",
+    "message": "Launched com.squirrel.Postman.Postman.",
+    "timestamp": "2026-12-24T16:37:09.914Z"
+  },
+  {
+    "success": true,
+    "target": "Chrome",
+    "resolvedTarget": "Chrome",
+    "method": "appsFolder",
+    "message": "Launched Chrome.",
+    "timestamp": "2026-12-24T16:39:29.142Z"
+  },
+  {
+    "success": true,
+    "target": "Chrome",
+    "resolvedTarget": "Chrome",
+    "method": "appsFolder",
+    "message": "Launched Chrome.",
+    "timestamp": "2026-12-24T16:39:47.802Z"
   }
 ]

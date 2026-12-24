@@ -3,7 +3,7 @@ let openApp = ["SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify" , "Microsoft.Offic
 let closeapp = ["POWERPNT" , "Spotify" , "Code" , "WINWORD" , "msedge"]
 const start = performance.now();
 
-closemultipleapp(closeapp , []).then((apps) => {
+getInstalledApps().then((apps) => {
     // for(let i = 0 ; i < 10 ; i++){
     //     launchApp(apps[i].AppID)
 

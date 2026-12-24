@@ -2,7 +2,7 @@ import axios, { type AxiosInstance } from "axios";
 
 export const api: AxiosInstance = axios.create({
   baseURL: "http://localhost:5001",
-  timeout: 60000,
+  timeout: 120000,
   headers: {
     "Content-Type": "application/json",
   },
@@ -76,4 +76,126 @@ export function getApiErrorMessage(error: unknown): string {
     return error.message;
   }
   return "Unexpected error communicating with agent API";
+}
+
+export interface InstalledApp {
+  Name: string;
+  AppID: string;
+}
+
+export interface WorkspaceAction {
+  name: string;
+  target: string;
+  args?: string[];
+  delayAfterMs?: number;
+}
+
+export interface WorkspaceConfig {
+  name: string;
+  aliases?: string[];
+  actions: WorkspaceAction[];
+}
+
+export type WorkspaceMap = Record<string, WorkspaceConfig>;
+
+export type ConfigurableKeyName =
+  | "NEBIUS_API_KEY"
+  | "GROQ_API_KEY"
+  | "GOOGLE_API_KEY"
+  | "COHERE_API_KEY";
+
+export interface MaskedKeyInfo {
+  configured: boolean;
+  masked: string;
+}
+
+export interface ServiceConfigResponse {
+  success: boolean;
+  nebiusModel: string;
+  groqWhisperModel: string;
+  keys: Record<ConfigurableKeyName, MaskedKeyInfo>;
+  availableModels?: {
+    nebius: string[];
+    groqWhisper: string[];
+  };
+}
+
+export interface UpdateServiceConfigRequest {
+  nebiusModel?: string;
+  groqWhisperModel?: string;
+  keys?: Partial<Record<ConfigurableKeyName, string>>;
+}
+
+export async function getInstalledApps(): Promise<InstalledApp[]> {
+  const { data } = await api.get<{
+    status: number;
+    allapps?: InstalledApp[];
+    message?: string;
+  }>("/api/service/getinsallapps");
+
+  if (!Array.isArray(data.allapps)) {
+    return [];
+  }
+  return data.allapps.filter((app) => Boolean(app?.Name && app?.AppID));
+}
+
+export async function getWorkspaces(): Promise<WorkspaceMap> {
+  const { data } = await api.get<{
+    success: boolean;
+    workspaces: WorkspaceMap;
+  }>("/api/service/workspaces");
+  return data.workspaces ?? {};
+}
+
+export async function saveWorkspace(payload: {
+  key?: string;
+  name: string;
+  aliases?: string[];
+  actions: WorkspaceAction[];
+}): Promise<{ key: string; workspace: WorkspaceConfig; workspaces: WorkspaceMap }> {
+  const { data } = await api.post<{
+    success: boolean;
+    key: string;
+    workspace: WorkspaceConfig;
+    workspaces: WorkspaceMap;
+  }>("/api/service/workspaces", payload);
+  return {
+    key: data.key,
+    workspace: data.workspace,
+    workspaces: data.workspaces,
+  };
+}
+
+export async function deleteWorkspace(key: string): Promise<WorkspaceMap> {
+  const { data } = await api.delete<{
+    success: boolean;
+    workspaces: WorkspaceMap;
+  }>(`/api/service/workspaces/${encodeURIComponent(key)}`);
+  return data.workspaces ?? {};
+}
+
+export async function openWorkspace(key: string): Promise<{
+  success: boolean;
+  message: string;
+}> {
+  const { data } = await api.post<{
+    success: boolean;
+    message: string;
+  }>(`/api/service/workspaces/${encodeURIComponent(key)}/open`);
+  return data;
+}
+
+export async function getServiceConfig(): Promise<ServiceConfigResponse> {
+  const { data } = await api.get<ServiceConfigResponse>("/api/service/config");
+  return data;
+}
+
+export async function updateServiceConfig(
+  payload: UpdateServiceConfigRequest,
+): Promise<ServiceConfigResponse> {
+  const { data } = await api.put<ServiceConfigResponse>(
+    "/api/service/config",
+    payload,
+  );
+  return data;
 }
