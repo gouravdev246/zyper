@@ -4,10 +4,8 @@ import path from 'node:path';
 import { Request, Response } from 'express';
 import { z } from 'zod';
 import { getInstalledApps, openWorkspace } from '../../tools/appTools.ts';
+import { getEnvPath, getWorkspacesPath } from '../../config/dataPaths.ts';
 import { getActiveAgentConfig, refreshAgent } from '../agent/agent.service.ts';
-
-const WORKSPACES_PATH = path.join(process.cwd(), 'workspaces.json');
-const ENV_PATH = path.join(process.cwd(), '.env');
 
 const CONFIGURABLE_KEY_NAMES = [
   'NEBIUS_API_KEY',
@@ -61,16 +59,17 @@ const configUpdateSchema = z.object({
 });
 
 async function readWorkspacesFile(): Promise<WorkspaceMap> {
-  if (!existsSync(WORKSPACES_PATH)) {
+  const workspacesPath = getWorkspacesPath();
+  if (!existsSync(workspacesPath)) {
     return {};
   }
-  const raw = await readFile(WORKSPACES_PATH, 'utf-8');
+  const raw = await readFile(workspacesPath, 'utf-8');
   if (!raw.trim()) return {};
   return JSON.parse(raw) as WorkspaceMap;
 }
 
 async function writeWorkspacesFile(workspaces: WorkspaceMap): Promise<void> {
-  await writeFile(WORKSPACES_PATH, `${JSON.stringify(workspaces, null, 2)}\n`, 'utf-8');
+  await writeFile(getWorkspacesPath(), `${JSON.stringify(workspaces, null, 2)}\n`, 'utf-8');
 }
 
 function toWorkspaceKey(raw: string): string {
@@ -102,7 +101,8 @@ function formatEnvValue(value: string): string {
 }
 
 async function upsertEnvEntries(updates: Record<string, string>): Promise<void> {
-  const existingRaw = existsSync(ENV_PATH) ? await readFile(ENV_PATH, 'utf-8') : '';
+  const envPath = getEnvPath();
+  const existingRaw = existsSync(envPath) ? await readFile(envPath, 'utf-8') : '';
   const lines = existingRaw ? existingRaw.split(/\r?\n/) : [];
   const handled = new Set<string>();
 
@@ -127,7 +127,7 @@ async function upsertEnvEntries(updates: Record<string, string>): Promise<void> 
     }
   }
 
-  await writeFile(ENV_PATH, `${nextLines.join('\n')}\n`, 'utf-8');
+  await writeFile(envPath, `${nextLines.join('\n')}\n`, 'utf-8');
 }
 
 export async function getInstallAps(_req: Request, res: Response) {

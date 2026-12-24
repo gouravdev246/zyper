@@ -4,13 +4,11 @@ Add-Type -AssemblyName System.Speech
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $phrases = @(
-  "Hey Zyper",
-  "Hy Zyper",
-  "Hi Zyper",
-  "Zyper",
-  "Hey Jarvis",
-  "Hy Jarvis",
-  "Hy Jarvish"
+  "Hey Zypee",
+  "Hi Zypee",
+  "Hy Zypee",
+  "Hyy Zypee",
+  "Zypee"
 )
 
 try {
@@ -26,7 +24,7 @@ try {
   Register-ObjectEvent -InputObject $recognizer -EventName "SpeechRecognized" -MessageData $state -Action {
     $res = $EventArgs.Result
     if ($null -eq $res) { return }
-    if ($res.Confidence -lt 0.68) { return }
+    if ($res.Confidence -lt 0.60) { return }
 
     $now = [DateTime]::UtcNow
     if (($now - $Event.MessageData.LastTrigger).TotalMilliseconds -lt 1800) { return }
@@ -35,7 +33,8 @@ try {
     $ts = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     $payload = @{
       type = "detected"
-      keyword = $res.Text
+      keyword = "Hyy Zypee"
+      matchedPhrase = $res.Text
       score = [Math]::Round($res.Confidence, 3)
       timestamp = $ts
       source = "windows-sapi"

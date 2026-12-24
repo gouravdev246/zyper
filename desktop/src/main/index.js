@@ -1,5 +1,6 @@
 import path from "node:path";
 import { app, BrowserWindow, globalShortcut, ipcMain } from "electron";
+import { BackendService } from "./backend.js";
 import { loadAppEnv } from "./config.js";
 import { createTrayManager } from "./tray.js";
 import { WakeWordService } from "./wakeword.js";
@@ -18,6 +19,7 @@ if (!hasSingleInstanceLock) {
 let mainWindow = null;
 let trayManager = null;
 let wakeWordService = null;
+let backendService = null;
 let isQuitting = false;
 
 function showAndFocusWindow() {
@@ -105,6 +107,9 @@ if (hasSingleInstanceLock) {
   });
 
   app.whenReady().then(async () => {
+    backendService = new BackendService(APP_ROOT);
+    await backendService.start();
+
     mainWindow = createMainWindow();
     wakeWordService = new WakeWordService(APP_ROOT);
 
@@ -162,6 +167,9 @@ if (hasSingleInstanceLock) {
     globalShortcut.unregisterAll();
     if (wakeWordService) {
       await wakeWordService.stop();
+    }
+    if (backendService) {
+      await backendService.stop();
     }
     trayManager?.destroy();
   });

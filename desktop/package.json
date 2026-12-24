@@ -1,13 +1,21 @@
 {
-  "name": "desktop",
+  "name": "zyper",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "Zyper always-on Windows desktop and voice agent",
+  "author": "Gourav",
+  "license": "MIT",
   "type": "module",
   "main": "src/main/index.js",
   "scripts": {
     "dev": "vite",
     "dev:electron": "electron . --dev",
     "build": "tsc -b && vite build",
+    "prepack:backend": "npm --prefix ../backend run build:bundle",
+    "build:all": "npm run prepack:backend && npm run build",
+    "dist:exe": "npm run build:all && electron-builder --win nsis",
+    "dist:msi": "npm run build:all && electron-builder --win msi",
+    "dist": "npm run build:all && electron-builder --win nsis msi",
     "lint": "eslint .",
     "start": "electron .",
     "preview": "vite preview"
@@ -37,6 +45,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
@@ -44,5 +53,58 @@
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.73.0",
     "vite": "^8.4.0"
+  },
+  "build": {
+    "appId": "com.zyper.desktop",
+    "productName": "Zyper",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist-react/**/*",
+      "src/main/**/*",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../backend/dist/server.cjs",
+        "to": "backend/server.cjs"
+      },
+      {
+        "from": "../backend/node_modules/playwright-core",
+        "to": "backend/node_modules/playwright-core"
+      },
+      {
+        "from": "wakeword-sidecar/dist/zyper-listener",
+        "to": "wakeword-sidecar/bin"
+      },
+      {
+        "from": "wakeword-sidecar/zyper_sapi.ps1",
+        "to": "wakeword-sidecar/zyper_sapi.ps1"
+      },
+      {
+        "from": "resources/wakeword",
+        "to": "resources/wakeword"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "msi"
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "msi": {
+      "oneClick": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   }
 }

@@ -233,7 +233,7 @@ def capture_spoken_command(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="openWakeWord sidecar for Zyper")
-    parser.add_argument("--model", default="hey_jarvis", help="Path to .onnx or pretrained name")
+    parser.add_argument("--model", default="none", help="Path to .onnx, pretrained name, or 'none' for capture-only")
     parser.add_argument("--threshold", type=float, default=0.25, help="Detection threshold (0.05-0.95)")
     parser.add_argument("--vad-threshold", type=float, default=0.0, help="Silero VAD filter threshold")
     parser.add_argument("--device-index", type=int, default=-1, help="sounddevice input index (-1 = default)")
@@ -258,15 +258,22 @@ def main() -> int:
     stdin_thread.start()
 
     try:
-        model_path, is_custom = ensure_onnx_model(args.model)
-        keyword_label = format_keyword_label(args.model, is_custom)
-        oww = Model(
-            wakeword_models=[model_path],
-            vad_threshold=max(0.0, min(1.0, args.vad_threshold)),
-            inference_framework="onnx",
-        )
+        use_oww = args.model.strip().lower() not in {"", "none", "off", "sapi"}
+        oww = None
+        model_key = None
+        is_custom = False
+        if use_oww:
+            model_path, is_custom = ensure_onnx_model(args.model)
+            keyword_label = format_keyword_label(args.model, is_custom)
+            oww = Model(
+                wakeword_models=[model_path],
+                vad_threshold=max(0.0, min(1.0, args.vad_threshold)),
+                inference_framework="onnx",
+            )
+            model_key = next(iter(oww.models.keys()))
+        else:
+            keyword_label = "Hyy Zypee"
         vad = openwakeword.VAD()
-        model_key = next(iter(oww.models.keys()))
     except Exception as exc:
         emit("error", message=str(exc))
         return 1
@@ -325,7 +332,8 @@ def main() -> int:
                             noise_rms=noise_rms,
                             skip_delay_seconds=delay,
                         )
-                        oww.reset()
+                        if oww is not None:
+                            oww.reset()
                         drain_queue(audio_queue)
                         last_detected_at = time.monotonic()
                         continue
@@ -341,10 +349,12 @@ def main() -> int:
                 if rms < 350.0:
                     noise_rms = noise_rms * 0.92 + rms * 0.08
 
-                prediction = oww.predict(chunk)
-                score = float(prediction.get(model_key, 0.0))
-                if score > peak_score_window:
-                    peak_score_window = score
+                score = 0.0
+                if oww is not None and model_key is not None:
+                    prediction = oww.predict(chunk)
+                    score = float(prediction.get(model_key, 0.0))
+                    if score > peak_score_window:
+                        peak_score_window = score
 
                 now = time.monotonic()
                 if (now - last_telemetry_at) >= TELEMETRY_INTERVAL_SECONDS:
@@ -356,7 +366,7 @@ def main() -> int:
                     )
                     peak_score_window = 0.0
 
-                if score >= threshold and (now - last_detected_at) >= COOLDOWN_SECONDS:
+                if oww is not None and score >= threshold and (now - last_detected_at) >= COOLDOWN_SECONDS:
                     last_detected_at = now
                     oww.reset()
                     emit(

@@ -19,6 +19,7 @@ interface WakeWordControlsProps {
 }
 
 const BUILTIN_MODELS = [
+  { value: "none", label: "Hyy Zypee (Local SAPI)" },
   { value: "hey_jarvis", label: "Hey Jarvis" },
   { value: "alexa", label: "Alexa" },
   { value: "hey_mycroft", label: "Hey Mycroft" },
@@ -56,8 +57,10 @@ export function WakeWordControls({
     deviceIndex !== "" ? deviceIndex : String(state.deviceIndex);
   const firstPart = state.keywordLabel.split("/")[0].trim().toLowerCase();
   const defaultBuiltin =
-    BUILTIN_MODELS.find((m) => m.label.toLowerCase() === firstPart)?.value ??
-    "hey_jarvis";
+    firstPart === "hyy zypee"
+      ? "none"
+      : (BUILTIN_MODELS.find((m) => m.label.toLowerCase() === firstPart)
+          ?.value ?? "none");
   const effectiveBuiltin = builtinModel !== "" ? builtinModel : defaultBuiltin;
 
   const micLevelPct = telemetry

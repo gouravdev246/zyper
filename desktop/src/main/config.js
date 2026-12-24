@@ -3,7 +3,11 @@ import path from "node:path";
 import { app } from "electron";
 
 const DEFAULT_THRESHOLD = 0.25;
-const DEFAULT_BUILTIN_MODEL = "hey_jarvis";
+const DEFAULT_BUILTIN_MODEL = "none";
+
+export function getResourcesRoot(appRoot) {
+  return app.isPackaged ? process.resourcesPath : appRoot;
+}
 
 function tryLoadEnvFile(envPath) {
   if (!fs.existsSync(envPath) || typeof process.loadEnvFile !== "function") {
@@ -17,6 +21,10 @@ function tryLoadEnvFile(envPath) {
 }
 
 export function loadAppEnv(appRoot) {
+  if (app.isPackaged) {
+    tryLoadEnvFile(path.join(app.getPath("userData"), ".env"));
+    return;
+  }
   tryLoadEnvFile(path.join(appRoot, ".env"));
   tryLoadEnvFile(path.resolve(appRoot, "..", "backend", ".env"));
 }
@@ -46,7 +54,11 @@ export function writeStoredConfig(patch) {
 }
 
 export function findBundledOnnxFile(appRoot) {
-  const wakewordDir = path.join(appRoot, "resources", "wakeword");
+  const wakewordDir = path.join(
+    getResourcesRoot(appRoot),
+    "resources",
+    "wakeword",
+  );
   if (!fs.existsSync(wakewordDir)) return null;
   const entries = fs.readdirSync(wakewordDir, { withFileTypes: true });
   const onnx = entries.find(
@@ -55,33 +67,77 @@ export function findBundledOnnxFile(appRoot) {
   return onnx ? path.join(wakewordDir, onnx.name) : null;
 }
 
-export function resolvePythonExecutable(appRoot) {
+export function resolveSidecarCommand(appRoot) {
+  const resourcesRoot = getResourcesRoot(appRoot);
+  const bundledExe = path.join(
+    resourcesRoot,
+    "wakeword-sidecar",
+    "bin",
+    "zyper-listener.exe",
+  );
+  if (app.isPackaged || fs.existsSync(bundledExe)) {
+    return {
+      command: bundledExe,
+      baseArgs: [],
+      isBinary: true,
+      exists: fs.existsSync(bundledExe),
+    };
+  }
+
+  const scriptPath = path.join(resourcesRoot, "wakeword-sidecar", "listener.py");
   const configured = (process.env.OPENWAKEWORD_PYTHON_PATH ?? "").trim();
-  if (configured) return configured;
+  if (configured) {
+    return {
+      command: configured,
+      baseArgs: [scriptPath],
+      isBinary: false,
+      exists: fs.existsSync(scriptPath),
+    };
+  }
 
   const venvWin = path.join(
-    appRoot,
+    resourcesRoot,
     "wakeword-sidecar",
     ".venv",
     "Scripts",
     "python.exe",
   );
-  if (fs.existsSync(venvWin)) return venvWin;
+  if (fs.existsSync(venvWin)) {
+    return {
+      command: venvWin,
+      baseArgs: [scriptPath],
+      isBinary: false,
+      exists: fs.existsSync(scriptPath),
+    };
+  }
 
   const venvPosix = path.join(
-    appRoot,
+    resourcesRoot,
     "wakeword-sidecar",
     ".venv",
     "bin",
     "python",
   );
-  if (fs.existsSync(venvPosix)) return venvPosix;
+  if (fs.existsSync(venvPosix)) {
+    return {
+      command: venvPosix,
+      baseArgs: [scriptPath],
+      isBinary: false,
+      exists: fs.existsSync(scriptPath),
+    };
+  }
 
-  return "python";
+  return {
+    command: "python",
+    baseArgs: [scriptPath],
+    isBinary: false,
+    exists: fs.existsSync(scriptPath),
+  };
 }
 
 export function resolveWakeWordConfig(appRoot) {
   const stored = readStoredConfig();
+  const resourcesRoot = getResourcesRoot(appRoot);
 
   const rawThreshold = Number(
     stored.threshold ?? process.env.OPENWAKEWORD_THRESHOLD ?? DEFAULT_THRESHOLD,
@@ -103,7 +159,7 @@ export function resolveWakeWordConfig(appRoot) {
   const resolvedConfiguredPath = configuredPath
     ? path.isAbsolute(configuredPath)
       ? configuredPath
-      : path.resolve(appRoot, configuredPath)
+      : path.resolve(resourcesRoot, configuredPath)
     : null;
 
   const customModelPath =
@@ -127,8 +183,7 @@ export function resolveWakeWordConfig(appRoot) {
     customModelPath,
     builtinModel,
     enabled,
-    pythonPath: resolvePythonExecutable(appRoot),
-    scriptPath: path.join(appRoot, "wakeword-sidecar", "listener.py"),
-    sapiScriptPath: path.join(appRoot, "wakeword-sidecar", "zyper_sapi.ps1"),
+    sidecarCommand: resolveSidecarCommand(appRoot),
+    sapiScriptPath: path.join(resourcesRoot, "wakeword-sidecar", "zyper_sapi.ps1"),
   };
 }

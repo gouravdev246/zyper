@@ -11,12 +11,15 @@ const SHARED_COOLDOWN_MS = 1800;
 
 function formatKeywordLabel(modelPath, builtinModel, isCustom) {
   if (!isCustom) {
+    if (!builtinModel || builtinModel === "none" || builtinModel === "sapi") {
+      return "Hyy Zypee";
+    }
     const base = builtinModel
       .split("_")
       .filter(Boolean)
       .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
       .join(" ");
-    return process.platform === "win32" ? `${base} / Hey Zyper` : base;
+    return process.platform === "win32" ? `${base} / Hyy Zypee` : base;
   }
   const stem = path.basename(modelPath, ".onnx");
   const clean = stem
@@ -28,7 +31,7 @@ function formatKeywordLabel(modelPath, builtinModel, isCustom) {
         .split(" ")
         .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
         .join(" ")
-    : "Hey Zyper";
+    : "Hyy Zypee";
 }
 
 function stopChildProcess(child) {
@@ -91,7 +94,7 @@ export class WakeWordService extends EventEmitter {
     this.state = {
       status: "stopped",
       enabled: true,
-      keywordLabel: "Hey Jarvis / Hey Zyper",
+      keywordLabel: "Hyy Zypee",
       keywordSource: "builtin",
       threshold: 0.25,
       deviceIndex: -1,
@@ -119,11 +122,11 @@ export class WakeWordService extends EventEmitter {
   }
 
   async refreshDevices(cfg) {
-    if (!fs.existsSync(cfg.scriptPath)) return;
+    if (!cfg.sidecarCommand.exists) return;
     try {
       const { stdout } = await execFileAsync(
-        cfg.pythonPath,
-        [cfg.scriptPath, "--list-devices"],
+        cfg.sidecarCommand.command,
+        [...cfg.sidecarCommand.baseArgs, "--list-devices"],
         { windowsHide: true, timeout: 10000 },
       );
       const line = stdout.trim().split(/\r?\n/).find(Boolean);
@@ -150,7 +153,7 @@ export class WakeWordService extends EventEmitter {
       isCustom,
     );
 
-    if (!fs.existsSync(cfg.scriptPath)) {
+    if (!cfg.sidecarCommand.exists) {
       this.setState({
         status: "error",
         enabled: cfg.enabled,
@@ -158,7 +161,7 @@ export class WakeWordService extends EventEmitter {
         keywordSource: isCustom ? "custom-onnx" : "builtin",
         threshold: cfg.threshold,
         deviceIndex: cfg.deviceIndex,
-        error: `Sidecar script not found at ${cfg.scriptPath}`,
+        error: `Wake-word sidecar not found at ${cfg.sidecarCommand.command}`,
       });
       return;
     }
@@ -192,7 +195,7 @@ export class WakeWordService extends EventEmitter {
     });
 
     const args = [
-      cfg.scriptPath,
+      ...cfg.sidecarCommand.baseArgs,
       "--model",
       modelArg,
       "--threshold",
@@ -204,7 +207,7 @@ export class WakeWordService extends EventEmitter {
     this.stopping = false;
     let stderrTail = "";
 
-    const child = spawn(cfg.pythonPath, args, {
+    const child = spawn(cfg.sidecarCommand.command, args, {
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
     });
@@ -235,7 +238,7 @@ export class WakeWordService extends EventEmitter {
       this.stdoutReader = null;
       this.setState({
         status: "error",
-        error: `Failed to start Python sidecar (${cfg.pythonPath}): ${err.message}`,
+        error: `Failed to start wake-word sidecar (${cfg.sidecarCommand.command}): ${err.message}`,
       });
     });
 
@@ -305,7 +308,7 @@ export class WakeWordService extends EventEmitter {
 
     this.setState({ lastDetectedAt: now });
     this.emit("detected", {
-      keyword: msg.keyword ?? "Hey Zyper",
+      keyword: msg.keyword ?? "Hyy Zypee",
       score: typeof msg.score === "number" ? msg.score : 1,
       timestamp: now,
     });

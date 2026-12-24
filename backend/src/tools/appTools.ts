@@ -4,6 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
+import { getAppOpenPath, getWorkspacesPath } from '../config/dataPaths.ts';
 
 interface InstalledApp {
   Name: string;
@@ -19,8 +20,6 @@ export interface LaunchAppResult {
   timestamp: string;
   error?: string;
 }
-
-const APP_OPEN_PATH = path.join(process.cwd(), 'AppOpen.json');
 
 
 export async function getInstalledApps() {
@@ -155,10 +154,11 @@ async function spawnDetachedApp(
 }
 
 async function recordAppOpen(entry: LaunchAppResult): Promise<void> {
+  const appOpenPath = getAppOpenPath();
   let history: LaunchAppResult[] = [];
-  if (existsSync(APP_OPEN_PATH)) {
+  if (existsSync(appOpenPath)) {
     try {
-      const raw = await readFile(APP_OPEN_PATH, 'utf-8');
+      const raw = await readFile(appOpenPath, 'utf-8');
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
         history = parsed as LaunchAppResult[];
@@ -169,7 +169,7 @@ async function recordAppOpen(entry: LaunchAppResult): Promise<void> {
   }
 
   history.push(entry);
-  await writeFile(APP_OPEN_PATH, JSON.stringify(history, null, 2), 'utf-8');
+  await writeFile(appOpenPath, JSON.stringify(history, null, 2), 'utf-8');
 }
 
 export async function launchApp(
@@ -326,8 +326,6 @@ export function CurrentRunningApps(){
   });
 }
 
-const WORKSPACES_PATH = path.join(process.cwd(), 'workspaces.json');
-
 interface WorkspaceAction {
   name: string;
   target: string;
@@ -365,10 +363,11 @@ const sleep = (ms: number): Promise<void> =>
 
 
 function loadWorkspaces(): WorkspaceMap {
-  if (!existsSync(WORKSPACES_PATH)) {
+  const workspacesPath = getWorkspacesPath();
+  if (!existsSync(workspacesPath)) {
     return {};
   }
-  const raw = readFileSync(WORKSPACES_PATH, 'utf-8');
+  const raw = readFileSync(workspacesPath, 'utf-8');
   return JSON.parse(raw) as WorkspaceMap;
 }
 
