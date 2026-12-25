@@ -726,5 +726,13 @@
     "method": "appsFolder",
     "message": "Launched Chrome.",
     "timestamp": "2026-12-24T16:39:47.802Z"
+  },
+  {
+    "success": true,
+    "target": "Spotify",
+    "resolvedTarget": "Spotify",
+    "method": "shell",
+    "message": "Launched Spotify.",
+    "timestamp": "2026-12-25T11:32:07.933Z"
   }
 ]

@@ -289,6 +289,10 @@ function handleStdoutData(chunk: Buffer): void {
 }
 
 function startWorker(): ChildProcessWithoutNullStreams {
+  if (process.platform !== 'win32') {
+    throw new Error('Windows UIA PowerShell worker is only supported on win32.');
+  }
+
   if (worker && !worker.killed && worker.exitCode === null) {
     return worker;
   }
@@ -322,8 +326,10 @@ function startWorker(): ChildProcessWithoutNullStreams {
   return child;
 }
 
-// Spawn the persistent PowerShell UIA worker once at module startup.
-startWorker();
+// Spawn the persistent PowerShell UIA worker once at module startup (Windows only).
+if (process.platform === 'win32') {
+  startWorker();
+}
 
 process.once('exit', () => {
   if (worker && !worker.killed) {

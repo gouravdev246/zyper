@@ -56,6 +56,7 @@ export interface ZyperDesktopBridge {
     config: WakeWordConfigPatch,
   ) => Promise<WakeWordState>;
   triggerCapture: () => Promise<void>;
+  startFollowUpCapture: () => Promise<void>;
   cancelCapture: () => Promise<void>;
   showWindow: () => Promise<void>;
   onWakeWordState: (callback: (state: WakeWordState) => void) => () => void;

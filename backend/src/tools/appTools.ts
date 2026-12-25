@@ -5,6 +5,12 @@ import path from 'node:path';
 import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { getAppOpenPath, getWorkspacesPath } from '../config/dataPaths.ts';
+import { getInstalledAppsMac } from './macOS/macAppDiscovery.ts';
+import {
+  closeAppMac,
+  currentRunningAppsMac,
+  openAppMac,
+} from './macOS/macOsController.ts';
 
 interface InstalledApp {
   Name: string;
@@ -23,6 +29,14 @@ export interface LaunchAppResult {
 
 
 export async function getInstalledApps() {
+  if (process.platform === 'darwin') {
+    const macApps = await getInstalledAppsMac();
+    return macApps.map((app) => ({
+      Name: app.name,
+      AppID: app.path,
+    }));
+  }
+
   return new Promise((resolve, reject) => {
     execFile(
       'powershell.exe',
@@ -178,6 +192,21 @@ export async function launchApp(
 ): Promise<LaunchAppResult> {
   const timestamp = new Date().toISOString();
 
+  if (process.platform === 'darwin') {
+    const macResult = await openAppMac(target, args);
+    const result: LaunchAppResult = {
+      success: macResult.success,
+      target,
+      resolvedTarget: target.trim(),
+      method: 'shell',
+      message: macResult.message,
+      timestamp,
+      ...(macResult.error ? { error: macResult.error } : {}),
+    };
+    await recordAppOpen(result);
+    return result;
+  }
+
   try {
     const { child, method, resolvedTarget } = await spawnDetachedApp(target, args);
     await new Promise<void>((resolve, reject) => {
@@ -263,6 +292,10 @@ const PROTECTED_PROCESSES = new Set([
  * @returns {Promise<{ success: boolean, message: string }>}
  */
 export function closeApp(processName : string, force = false) {
+  if (process.platform === 'darwin') {
+    return closeAppMac(processName, force);
+  }
+
   return new Promise((resolve) => {
     if (!processName || typeof processName !== 'string') {
       return resolve({ success: false, message: 'Invalid process name.' });
@@ -310,6 +343,9 @@ export function closeApp(processName : string, force = false) {
 
 
 export function CurrentRunningApps(){
+  if (process.platform === 'darwin') {
+    return currentRunningAppsMac();
+  }
 
    return new Promise((resolve, reject) => {
     execFile(
@@ -466,7 +502,7 @@ export const getInstalledAppsTool = tool(
   {
     name: 'get_installed_apps',
     description:
-      'Lists all installed Windows applications (Start Menu & UWP/Store apps) with their Name and AppID. Use this to find the AppID or name needed to launch an app.',
+      'Lists all installed desktop applications (Windows Start Menu & UWP/Store apps, or macOS .app bundles) with their Name and AppID. Use this to find the AppID or name needed to launch an app.',
     schema: z.object({}),
   }
 );
@@ -479,18 +515,18 @@ export const launchAppTool = tool(
   {
     name: 'launch_app',
     description:
-      'Launches a Windows application using any Start Menu AppID (UWP with "!", Win32/Squirrel AUMIDs like "Docker.DockerForWindows.Settings" or "com.squirrel.MongoDBCompass.MongoDBCompass", KnownFolder "{GUID}\\..." IDs, or "Chrome"), an app Name, an executable (.exe) path, or a command alias on PATH.',
+      'Launches a desktop application by app Name, AppID/bundle path (from get_installed_apps), executable path, or command alias on Windows or macOS.',
     schema: z.object({
       target: z
         .string()
         .describe(
-          'Application target to launch: a Start Menu AppID or Name (from get_installed_apps), a full .exe path, or a PATH command alias (e.g., "code", "notepad").'
+          'Application target to launch: an AppID/bundle path or Name (from get_installed_apps), a full executable path, or a command alias (e.g., "code", "notepad", "Spotify").'
         ),
       args: z
         .array(z.string())
         .optional()
         .describe(
-          'Optional command-line arguments to pass when launching a standard executable or PATH command (ignored for Start Menu AppIDs).'
+          'Optional command-line arguments to pass when launching the application.'
         ),
     }),
   }
@@ -504,18 +540,18 @@ export const closeAppTool = tool(
   {
     name: 'close_app',
     description:
-      'Closes a running Windows application by its process name (e.g., "chrome", "chrome.exe", "Code.exe"). Blocks protected Windows system processes.',
+      'Closes a running desktop application by its process or app name (e.g., "chrome", "chrome.exe", "Code.exe", "Safari"). Blocks protected OS system processes.',
     schema: z.object({
       processName: z
         .string()
         .describe(
-          'Process name of the application to close (e.g., "chrome", "chrome.exe", "Code.exe").'
+          'Process or application name to close (e.g., "chrome", "chrome.exe", "Code.exe", "Spotify").'
         ),
       force: z
         .boolean()
         .optional()
         .describe(
-          'True for immediate forced termination (/F /T); false or omitted for a graceful close.'
+          'True for immediate forced termination; false or omitted for a graceful close.'
         ),
     }),
   }
@@ -529,7 +565,7 @@ export const currentRunningAppsTool = tool(
   {
     name: 'current_running_apps',
     description:
-      'Lists currently running Windows applications that have a visible window, returning each ProcessName and MainWindowTitle.',
+      'Lists currently running desktop applications that have a visible window, returning each ProcessName and MainWindowTitle.',
     schema: z.object({}),
   }
 );

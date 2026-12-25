@@ -23,6 +23,10 @@ export function getAppOpenPath(): string {
   return path.join(getDataDir(), 'AppOpen.json');
 }
 
+export function getGoogleTokensPath(): string {
+  return path.join(getDataDir(), 'googleTokens.json');
+}
+
 export function loadBackendEnv(): void {
   if (envLoaded) return;
   envLoaded = true;

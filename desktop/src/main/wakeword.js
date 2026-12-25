@@ -427,6 +427,13 @@ export class WakeWordService extends EventEmitter {
     this.sendSidecarCommand("capture_immediate");
   }
 
+  async startFollowUpCapture() {
+    if (!this.child) {
+      await this.start();
+    }
+    this.sendSidecarCommand("capture_immediate");
+  }
+
   cancelCapture() {
     this.sendSidecarCommand("cancel");
   }

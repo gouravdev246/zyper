@@ -17,12 +17,15 @@ export interface AgentChatResponse {
   success: boolean;
   sessionId: string;
   reply: string;
+  shouldListenFollowUp?: boolean;
 }
 
 export interface AgentVoiceRequest {
   audioBase64: string;
   mimeType?: string;
   sessionId?: string;
+  includeAudio?: boolean;
+  voice?: string;
 }
 
 export interface AgentVoiceResponse {
@@ -30,6 +33,17 @@ export interface AgentVoiceResponse {
   sessionId: string;
   transcript: string;
   reply: string;
+  shouldListenFollowUp?: boolean;
+  endedConversation?: boolean;
+  audioBase64?: string | null;
+  audioMimeType?: string;
+}
+
+export interface AgentTtsResponse {
+  success: boolean;
+  audioBase64: string | null;
+  audioMimeType?: string;
+  message?: string;
 }
 
 export interface AgentApiError {
@@ -54,13 +68,27 @@ export async function sendAgentVoice({
   audioBase64,
   mimeType = "audio/wav",
   sessionId,
+  includeAudio = true,
+  voice,
 }: AgentVoiceRequest): Promise<AgentVoiceResponse> {
   const trimmedSessionId = sessionId?.trim();
-  const payload: AgentVoiceRequest = trimmedSessionId
-    ? { audioBase64, mimeType, sessionId: trimmedSessionId }
-    : { audioBase64, mimeType };
+  const payload: AgentVoiceRequest = {
+    audioBase64,
+    mimeType,
+    includeAudio,
+    ...(trimmedSessionId ? { sessionId: trimmedSessionId } : {}),
+    ...(voice ? { voice } : {}),
+  };
 
   const { data } = await api.post<AgentVoiceResponse>("/api/agent/voice", payload);
+  return data;
+}
+
+export async function synthesizeAgentTts(payload: {
+  text: string;
+  voice?: string;
+}): Promise<AgentTtsResponse> {
+  const { data } = await api.post<AgentTtsResponse>("/api/agent/tts", payload);
   return data;
 }
 
@@ -198,4 +226,34 @@ export async function updateServiceConfig(
     payload,
   );
   return data;
+}
+
+export interface GoogleConnectionStatus {
+  success: boolean;
+  connected: boolean;
+  configured: boolean;
+  email?: string;
+  redirectUri: string;
+}
+
+export async function getGoogleStatus(): Promise<GoogleConnectionStatus> {
+  const { data } = await api.get<GoogleConnectionStatus>("/api/google/status");
+  return data;
+}
+
+export async function getGoogleAuthUrl(): Promise<{
+  success: boolean;
+  url: string;
+  redirectUri: string;
+}> {
+  const { data } = await api.get<{
+    success: boolean;
+    url: string;
+    redirectUri: string;
+  }>("/api/google/auth-url");
+  return data;
+}
+
+export async function disconnectGoogleAccount(): Promise<void> {
+  await api.delete("/api/google/disconnect");
 }

@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld("zyperDesktop", {
   updateWakeWordConfig: (config) =>
     ipcRenderer.invoke("wakeword:update-config", config),
   triggerCapture: () => ipcRenderer.invoke("wakeword:trigger-capture"),
+  startFollowUpCapture: () => ipcRenderer.invoke("wakeword:start-followup"),
   cancelCapture: () => ipcRenderer.invoke("wakeword:cancel-capture"),
   showWindow: () => ipcRenderer.invoke("window:show"),
   onWakeWordState: (callback) => subscribe("wakeword:state", callback),

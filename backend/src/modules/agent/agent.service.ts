@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import Groq, { toFile } from 'groq-sdk';
+import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import OpenAI from 'openai';
 import type { StructuredToolInterface } from '@langchain/core/tools';
 import { toJsonSchema } from '@langchain/core/utils/json_schema';
@@ -7,6 +8,7 @@ import { Redis } from 'ioredis';
 import { appTools } from '../../tools/appTools.ts';
 import { browserTools } from '../../tools/browserTools.ts';
 import { desktopTools } from '../../tools/desktopTools.ts';
+import { googleTools } from '../../tools/googleTools.ts';
 
 type ChatMessage = {
   role: 'user' | 'assistant';
@@ -21,6 +23,9 @@ const MAX_TOOL_STEPS = 20;
 
 const DEFAULT_NEBIUS_MODEL = 'nvidia/Nemotron-3.5-Super-VL';
 const DEFAULT_GROQ_WHISPER_MODEL = 'whisper-large-v3';
+const DEFAULT_TTS_VOICE = 'en-US-AriaNeural';
+const TTS_TIMEOUT_MS = 6000;
+const MAX_TTS_CHARACTERS = 900;
 
 export interface ActiveAgentConfig {
   nebiusModel: string;
@@ -35,17 +40,21 @@ export function getActiveAgentConfig(): ActiveAgentConfig {
   };
 }
 
+const IS_MAC = process.platform === 'darwin';
+const SEARCH_HOTKEY_EXAMPLE = IS_MAC ? 'CMD+K' : 'CTRL+K';
+
 const SYSTEM_PROMPT = [
-  'You are Zyper, an autonomous Windows desktop and browser assistant.',
+  `You are Zyper, an autonomous ${IS_MAC ? 'macOS' : 'Windows'} desktop and browser assistant.`,
   'Always complete the full user request end-to-end using your tools—never stop after just opening an app and tell the user to search, click, or type manually.',
   'Tool selection:',
   '- App management (appTools): get_installed_apps, launch_app, close_app, current_running_apps, open_workspace, launch_multiple_apps, close_multiple_apps.',
   '- Browser automation (browserTools): browser_navigate, browser_get_page_snapshot, browser_click, browser_type, browser_scroll.',
   '- Desktop app automation (desktopTools): desktop_focus_window, desktop_click_element, desktop_type_text, desktop_press_hotkey.',
-  'Desktop workflow (e.g. Spotify, Notepad, VS Code):',
+  '- Google Workspace (googleTools): gmail_read_emails, gmail_send_email, calendar_add_event, calendar_list_events. If any Google tool reports the account is not connected, tell the user to connect their Google account in Settings.',
+  'Desktop workflow (e.g. Spotify, Notepad/Notes, VS Code):',
   '1. If the app is not running, launch it via launch_app (check get_installed_apps if unsure of the AppID), then call desktop_focus_window with waitSeconds: 5 so the window finishes opening.',
-  '2. Perform in-app actions with desktopTools: e.g. in Spotify use desktop_press_hotkey("CTRL+K") or desktop_click_element to focus search, desktop_type_text with pressEnter: true, then desktop_click_element (which automatically falls back to vision) to play the track.',
-  '3. Keep final responses concise and report only actions you actually completed.',
+  `2. Perform in-app actions with desktopTools: e.g. in Spotify use desktop_press_hotkey("${SEARCH_HOTKEY_EXAMPLE}") or desktop_click_element to focus search, desktop_type_text with pressEnter: true, then desktop_click_element to play the track.`,
+  '3. Keep final responses concise, conversational, and voice-friendly (avoid heavy markdown/URLs): confirm completed actions clearly, and if key details or confirmation are needed (e.g. before sending an email or choosing an item), ask one clear short question.',
 ].join('\n');
 
 const redis = new Redis(REDIS_URL, {
@@ -74,7 +83,12 @@ function getNebiusClient(): OpenAI {
   return cachedNebiusClient;
 }
 
-const allTools: StructuredToolInterface[] = [...appTools, ...browserTools, ...desktopTools];
+const allTools: StructuredToolInterface[] = [
+  ...appTools,
+  ...browserTools,
+  ...desktopTools,
+  ...googleTools,
+];
 const toolMap = new Map<string, StructuredToolInterface>(allTools.map((t) => [t.name, t]));
 
 const responsesTools: OpenAI.Responses.FunctionTool[] = allTools.map((t) => ({
@@ -156,7 +170,7 @@ export async function runAgent(userMessage: string, sessionId = 'default'): Prom
   for (let step = 0; step < MAX_TOOL_STEPS; step++) {
     const response = await nebiusClient.responses.create({
       model: nebiusModel,
-      instructions: SYSTEM_PROMPT,
+      instructions: `${SYSTEM_PROMPT}\nCurrent local date/time: ${new Date().toString()}`,
       input,
       tools: responsesTools,
     });
@@ -260,4 +274,110 @@ export async function transcribeAudioBuffer(
   console.log(transcription.text);
 
   return (transcription.text ?? '').trim();
+}
+
+export function formatTextForSpeech(rawText: string): string {
+  const cleaned = rawText
+    .replace(/```[\s\S]*?```/g, ' code snippet omitted ')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/[`*_~#>]/g, ' ')
+    .replace(/^\s*[-•]\s+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (cleaned.length <= MAX_TTS_CHARACTERS) {
+    return cleaned;
+  }
+
+  const sliced = cleaned.slice(0, MAX_TTS_CHARACTERS);
+  const lastSentenceEnd = Math.max(
+    sliced.lastIndexOf('.'),
+    sliced.lastIndexOf('!'),
+    sliced.lastIndexOf('?'),
+  );
+  return lastSentenceEnd > 120 ? sliced.slice(0, lastSentenceEnd + 1) : `${sliced}...`;
+}
+
+export function detectFollowUpExpected(reply: string): boolean {
+  const trimmed = reply.trim();
+  if (!trimmed) return false;
+  if (trimmed.endsWith('?')) return true;
+
+  const tail = trimmed.slice(-220).toLowerCase();
+  if (/\?\s*["')]*$/.test(tail)) return true;
+
+  return /\b(would you like|do you want|should i|which one|please confirm|confirm if|let me know|tell me which|what should i|who should i)\b/.test(
+    tail,
+  );
+}
+
+export function isVoiceStopPhrase(transcript: string): boolean {
+  const normalized = transcript
+    .toLowerCase()
+    .replace(/[.,!?]+/g, '')
+    .trim();
+  return new Set([
+    'stop',
+    'cancel',
+    'never mind',
+    'nevermind',
+    "that's all",
+    'thats all',
+    'nothing else',
+    'no thanks',
+    'no thank you',
+    'bye',
+    'bye zypee',
+    'goodbye',
+    'exit',
+    'quiet',
+    'shut up',
+  ]).has(normalized);
+}
+
+export async function synthesizeSpeechBuffer(
+  rawText: string,
+  voice?: string,
+): Promise<Buffer> {
+  const spokenText = formatTextForSpeech(rawText);
+  if (!spokenText) {
+    return Buffer.alloc(0);
+  }
+
+  const selectedVoice =
+    voice?.trim() || (process.env.ZYPEE_TTS_VOICE || '').trim() || DEFAULT_TTS_VOICE;
+
+  const tts = new MsEdgeTTS();
+  let timer: NodeJS.Timeout | undefined;
+
+  const synthesisPromise = (async () => {
+    await tts.setMetadata(
+      selectedVoice,
+      OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3,
+    );
+    const { audioStream } = tts.toStream(spokenText);
+    const chunks: Buffer[] = [];
+    for await (const chunk of audioStream) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks);
+  })();
+
+  const timeoutPromise = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error('Edge TTS timed out'));
+    }, TTS_TIMEOUT_MS);
+  });
+
+  try {
+    return await Promise.race([synthesisPromise, timeoutPromise]);
+  } finally {
+    if (timer) clearTimeout(timer);
+    try {
+      tts.close();
+    } catch {
+      // Ignore close errors.
+    }
+  }
 }

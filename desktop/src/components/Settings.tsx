@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Check,
+  ExternalLink,
   Eye,
   EyeOff,
   FolderKanban,
   KeyRound,
   Loader2,
+  Mail,
   Pencil,
   Play,
   Plus,
@@ -14,6 +16,7 @@ import {
   Search,
   Settings as SettingsIcon,
   Trash2,
+  Unlink,
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +26,10 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import {
   deleteWorkspace,
+  disconnectGoogleAccount,
   getApiErrorMessage,
+  getGoogleAuthUrl,
+  getGoogleStatus,
   getInstalledApps,
   getServiceConfig,
   getWorkspaces,
@@ -31,6 +37,7 @@ import {
   saveWorkspace,
   updateServiceConfig,
   type ConfigurableKeyName,
+  type GoogleConnectionStatus,
   type InstalledApp,
   type MaskedKeyInfo,
   type WorkspaceAction,
@@ -120,6 +127,12 @@ export function Settings({ onClose, className }: SettingsProps) {
   const [loadingConfig, setLoadingConfig] = useState(true);
   const [savingConfig, setSavingConfig] = useState(false);
 
+  const [googleStatus, setGoogleStatus] = useState<GoogleConnectionStatus | null>(
+    null,
+  );
+  const [loadingGoogle, setLoadingGoogle] = useState(true);
+  const [busyGoogle, setBusyGoogle] = useState(false);
+
   const [statusMessage, setStatusMessage] = useState<{
     type: "success" | "error";
     text: string;
@@ -177,6 +190,21 @@ export function Settings({ onClose, className }: SettingsProps) {
       });
     } finally {
       setLoadingConfig(false);
+    }
+  }, []);
+
+  const loadGoogleStatus = useCallback(async () => {
+    setLoadingGoogle(true);
+    try {
+      const status = await getGoogleStatus();
+      setGoogleStatus(status);
+    } catch (error) {
+      setStatusMessage({
+        type: "error",
+        text: `Google status: ${getApiErrorMessage(error)}`,
+      });
+    } finally {
+      setLoadingGoogle(false);
     }
   }, []);
 
@@ -238,6 +266,17 @@ export function Settings({ onClose, className }: SettingsProps) {
       })
       .finally(() => {
         if (active) setLoadingConfig(false);
+      });
+
+    getGoogleStatus()
+      .then((status) => {
+        if (active) setGoogleStatus(status);
+      })
+      .catch(() => {
+        // Handled when user interacts with Google connection controls
+      })
+      .finally(() => {
+        if (active) setLoadingGoogle(false);
       });
 
     return () => {
@@ -412,6 +451,69 @@ export function Settings({ onClose, className }: SettingsProps) {
       });
     } finally {
       setSavingConfig(false);
+    }
+  };
+
+  const handleConnectGoogle = async () => {
+    setBusyGoogle(true);
+    setStatusMessage(null);
+    try {
+      const { url } = await getGoogleAuthUrl();
+      window.open(url, "_blank", "noopener,noreferrer");
+      setStatusMessage({
+        type: "success",
+        text: "Complete Google sign-in in your browser. Waiting for confirmation...",
+      });
+
+      const deadline = Date.now() + 90_000;
+      const timer = window.setInterval(async () => {
+        try {
+          const next = await getGoogleStatus();
+          if (next.connected) {
+            window.clearInterval(timer);
+            setGoogleStatus(next);
+            setBusyGoogle(false);
+            setStatusMessage({
+              type: "success",
+              text: `Connected Google account${next.email ? ` (${next.email})` : ""}.`,
+            });
+          } else if (Date.now() > deadline) {
+            window.clearInterval(timer);
+            setBusyGoogle(false);
+          }
+        } catch {
+          if (Date.now() > deadline) {
+            window.clearInterval(timer);
+            setBusyGoogle(false);
+          }
+        }
+      }, 2000);
+    } catch (error) {
+      setBusyGoogle(false);
+      setStatusMessage({
+        type: "error",
+        text: getApiErrorMessage(error),
+      });
+    }
+  };
+
+  const handleDisconnectGoogle = async () => {
+    setBusyGoogle(true);
+    setStatusMessage(null);
+    try {
+      await disconnectGoogleAccount();
+      await loadGoogleStatus();
+      setStatusMessage({
+        type: "success",
+        text: "Disconnected Google account.",
+      });
+    } catch (error) {
+      setStatusMessage({
+        type: "error",
+        text: getApiErrorMessage(error),
+      });
+    } finally {
+      setBusyGoogle(false);
     }
   };
 
@@ -806,6 +908,86 @@ export function Settings({ onClose, className }: SettingsProps) {
           </div>
 
           <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto pr-0.5 [scrollbar-width:thin]">
+            <div className="rounded-lg border border-border/70 bg-card/60 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Mail className="size-3.5 text-teal-600 dark:text-[#4ea899]" />
+                  <span className="text-xs font-medium">
+                    Google (Gmail & Calendar)
+                  </span>
+                </div>
+                <Badge
+                  variant={googleStatus?.connected ? "secondary" : "outline"}
+                >
+                  {loadingGoogle
+                    ? "Checking..."
+                    : googleStatus?.connected
+                      ? googleStatus.email || "Connected"
+                      : "Not connected"}
+                </Badge>
+              </div>
+
+              <div className="mt-2.5 flex items-center gap-2">
+                {googleStatus?.connected ? (
+                  <Button
+                    className="flex-1"
+                    disabled={busyGoogle || loadingGoogle}
+                    onClick={() => void handleDisconnectGoogle()}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                  >
+                    {busyGoogle ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Unlink className="size-3.5" />
+                    )}
+                    Disconnect Google
+                  </Button>
+                ) : (
+                  <Button
+                    className="flex-1"
+                    disabled={
+                      busyGoogle ||
+                      loadingGoogle ||
+                      googleStatus?.configured === false
+                    }
+                    onClick={() => void handleConnectGoogle()}
+                    size="sm"
+                    type="button"
+                    variant="secondary"
+                  >
+                    {busyGoogle ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <ExternalLink className="size-3.5" />
+                    )}
+                    Connect Google
+                  </Button>
+                )}
+
+                <Button
+                  aria-label="Refresh Google connection status"
+                  disabled={loadingGoogle || busyGoogle}
+                  onClick={() => void loadGoogleStatus()}
+                  size="icon-sm"
+                  title="Refresh Google status"
+                  type="button"
+                  variant="ghost"
+                >
+                  <RefreshCw
+                    className={cn("size-3.5", loadingGoogle && "animate-spin")}
+                  />
+                </Button>
+              </div>
+
+              {googleStatus && !googleStatus.configured && (
+                <p className="mt-2 text-[11px] text-destructive">
+                  Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in backend .env.
+                </p>
+              )}
+            </div>
+
             <div className="space-y-1.5">
               <Label className="text-xs" htmlFor="nebius-model">
                 Agent Model (NEBIUS_MODEL)

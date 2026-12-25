@@ -19,8 +19,16 @@ import {
 import {
   getApiErrorMessage,
   sendAgentVoice,
+  synthesizeAgentTts,
   type AgentChatResponse,
 } from "./api/api";
+import {
+  playFollowUpCue,
+  speakText,
+  stopSpeaking,
+  type ConversationMode,
+  type VoiceReplyMode,
+} from "./lib/tts";
 import type {
   WakeWordConfigPatch,
   WakeWordDetectionEvent,
@@ -47,6 +55,7 @@ import { ChatHistory, type ChatHistoryItem } from "./components/ChatHistory";
 import { ChatWindow } from "./components/ChatWindow";
 import { Settings } from "./components/Settings";
 import { PluginSideBar, type PluginItem } from "./components/SideBar-Pulgins";
+import { VoiceReplyControls } from "./components/VoiceReplyControls";
 import { WakeWordControls } from "./components/WakeWordControls";
 
 interface AgentMessage {
@@ -179,10 +188,31 @@ function App() {
   const [lastWakeDetection, setLastWakeDetection] =
     useState<WakeWordDetectionEvent | null>(null);
   const [isVoiceCapturing, setIsVoiceCapturing] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [voiceReplyMode, setVoiceReplyMode] = useState<VoiceReplyMode>(() => {
+    const saved = localStorage.getItem("zypee:voiceReplyMode");
+    return saved === "always" || saved === "muted" || saved === "voice-only"
+      ? saved
+      : "voice-only";
+  });
+  const [conversationMode, setConversationMode] = useState<ConversationMode>(
+    () => {
+      const saved = localStorage.getItem("zypee:conversationMode");
+      return saved === "smart" || saved === "continuous" || saved === "single"
+        ? saved
+        : "smart";
+    },
+  );
+  const [ttsVoice, setTtsVoice] = useState<string>(
+    () => localStorage.getItem("zypee:ttsVoice") || "en-US-AriaNeural",
+  );
   const [wakeFocusTrigger, setWakeFocusTrigger] = useState(0);
   const pendingChatIdRef = useRef<string | null>(null);
   const sessionIdRef = useRef(sessionId);
   const activeChatIdRef = useRef(activeChatId);
+  const voiceReplyModeRef = useRef(voiceReplyMode);
+  const conversationModeRef = useRef(conversationMode);
+  const ttsVoiceRef = useRef(ttsVoice);
   const wakeAudioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -192,6 +222,21 @@ function App() {
   useEffect(() => {
     activeChatIdRef.current = activeChatId;
   }, [activeChatId]);
+
+  useEffect(() => {
+    voiceReplyModeRef.current = voiceReplyMode;
+    localStorage.setItem("zypee:voiceReplyMode", voiceReplyMode);
+  }, [voiceReplyMode]);
+
+  useEffect(() => {
+    conversationModeRef.current = conversationMode;
+    localStorage.setItem("zypee:conversationMode", conversationMode);
+  }, [conversationMode]);
+
+  useEffect(() => {
+    ttsVoiceRef.current = ttsVoice;
+    localStorage.setItem("zypee:ttsVoice", ttsVoice);
+  }, [ttsVoice]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark);
@@ -238,6 +283,8 @@ function App() {
     });
 
     const unsubDetected = bridge.onWakeWordDetected((event) => {
+      stopSpeaking();
+      setIsSpeaking(false);
       setLastWakeDetection(event);
       setWakeFocusTrigger((count) => count + 1);
 
@@ -261,12 +308,16 @@ function App() {
       setIsAgentThinking(true);
 
       const currentSession = sessionIdRef.current;
+      const shouldSpeak = voiceReplyModeRef.current !== "muted";
+
       void sendAgentVoice({
         audioBase64: payload.audioBase64,
         mimeType: payload.mimeType,
         sessionId: currentSession,
+        includeAudio: shouldSpeak,
+        voice: ttsVoiceRef.current,
       })
-        .then((res) => {
+        .then(async (res) => {
           if (!res.transcript) {
             return;
           }
@@ -318,6 +369,29 @@ function App() {
               assistantMessage,
             ],
           }));
+
+          setIsAgentThinking(false);
+
+          if (shouldSpeak && res.reply) {
+            setIsSpeaking(true);
+            const speakRes = await speakText(res.reply, {
+              audioBase64: res.audioBase64,
+              mimeType: res.audioMimeType,
+            });
+            setIsSpeaking(false);
+
+            const wantFollowUp =
+              !speakRes.interrupted &&
+              !res.endedConversation &&
+              (conversationModeRef.current === "continuous" ||
+                (conversationModeRef.current === "smart" &&
+                  Boolean(res.shouldListenFollowUp)));
+
+            if (wantFollowUp) {
+              await playFollowUpCue();
+              await window.zyperDesktop?.startFollowUpCapture();
+            }
+          }
         })
         .catch((err: unknown) => {
           const targetId = activeChatIdRef.current;
@@ -346,6 +420,7 @@ function App() {
     return () => {
       active = false;
       if (clearDetectionTimer) clearTimeout(clearDetectionTimer);
+      stopSpeaking();
       unsubState();
       unsubTelemetry();
       unsubDetected();
@@ -461,6 +536,11 @@ function App() {
     }));
   };
 
+  const handleStopSpeaking = () => {
+    stopSpeaking();
+    setIsSpeaking(false);
+  };
+
   const handleAgentResponse = (response: AgentChatResponse) => {
     const resolvedId = pendingChatIdRef.current ?? activeChat?.id;
     pendingChatIdRef.current = null;
@@ -478,6 +558,24 @@ function App() {
       ...prev,
       [resolvedId]: [...(prev[resolvedId] ?? []), assistantMessage],
     }));
+
+    if (voiceReplyModeRef.current === "always" && response.reply) {
+      void (async () => {
+        setIsSpeaking(true);
+        try {
+          const ttsRes = await synthesizeAgentTts({
+            text: response.reply,
+            voice: ttsVoiceRef.current,
+          }).catch(() => null);
+          await speakText(response.reply, {
+            audioBase64: ttsRes?.audioBase64 ?? null,
+            mimeType: ttsRes?.audioMimeType,
+          });
+        } finally {
+          setIsSpeaking(false);
+        }
+      })();
+    }
   };
 
   const handleAgentError = (errorMessage: string) => {
@@ -526,6 +624,21 @@ function App() {
         </div>
 
         <div className="flex items-center gap-1">
+          <VoiceReplyControls
+            conversationMode={conversationMode}
+            isSpeaking={isSpeaking}
+            onConversationModeChange={setConversationMode}
+            onStopSpeaking={handleStopSpeaking}
+            onTtsVoiceChange={setTtsVoice}
+            onVoiceReplyModeChange={(nextMode) => {
+              if (nextMode === "muted") {
+                handleStopSpeaking();
+              }
+              setVoiceReplyMode(nextMode);
+            }}
+            ttsVoice={ttsVoice}
+            voiceReplyMode={voiceReplyMode}
+          />
           <WakeWordControls
             lastDetection={lastWakeDetection}
             onToggle={handleToggleWakeWord}

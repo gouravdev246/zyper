@@ -1,6 +1,7 @@
 import express, { Request, Response } from 'express';
 import { loadBackendEnv } from './config/dataPaths.ts';
 import agentRouter from './modules/agent/agent.route.ts';
+import googleRouter from './modules/google/google.route.ts';
 import serviceRouter from "./modules/services/service.route.ts"
 import cors from "cors"
 loadBackendEnv();
@@ -25,6 +26,7 @@ app.get('/', (req: Request, res: Response) => {
 });
 
 app.use('/api/agent', agentRouter);
+app.use('/api/google', googleRouter);
 app.use('/api/service' , serviceRouter) ;
 
 export default app 
