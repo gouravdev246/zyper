@@ -98,8 +98,8 @@ export function DownloadDialog({ open, onOpenChange }: DownloadDialogProps) {
                     className="shrink-0 rounded-sm bg-white text-zinc-900 hover:bg-zinc-200"
                     render={
                       <a
-                        href="/Zyper%20Setup%201.0.0.exe"
-                        download="Zyper Setup 1.0.0.exe"
+                        href="https://github.com/gouravdev246/zyper/releases/download/v1.0.0/Zyper.Setup.1.0.0.exe"
+                        download="Zyper.Setup.1.0.0.exe"
                       />
                     }
                   >
@@ -124,8 +124,8 @@ export function DownloadDialog({ open, onOpenChange }: DownloadDialogProps) {
                     className="shrink-0 rounded-sm border-zinc-800 bg-black text-zinc-100 hover:border-zinc-700 hover:bg-zinc-900"
                     render={
                       <a
-                        href="/Zyper%201.0.0.msi"
-                        download="Zyper 1.0.0.msi"
+                        href="https://github.com/gouravdev246/zyper/releases/download/v1.0.0/Zyper.1.0.0.msi"
+                        download="Zyper.1.0.0.msi"
                       />
                     }
                   >
